@@ -23,11 +23,11 @@ and is continuously developed within the activities of Drought Central ([Drought
 - Visualization tools for drought monitoring, deficit quantification, and seasonal analysis.
 
 For examples and usage notes see:
-- [User Guide](https://github.com/PyDipa/DroughtScan/blob/main/tests/docs/user_guide.md) — How to initialize and use DroughtScan objects.
-- [Visualization Guide](https://github.com/PyDipa/DroughtScan/blob/main/tests/docs/visualization_guide.md) — Plotting methods and customization.
-- [Spatial Guide](https://github.com/PyDipa/DroughtScan/blob/main/tests/docs/spatial_guide.md) — Gridded SPI-like/SIDI maps and their native-unit reverse.
-- [Statistical Diagnostics](https://github.com/PyDipa/DroughtScan/blob/main/tests/docs/statistics_tools.md) — Distribution fitting and standardization tools.
-- [Common Errors](https://github.com/PyDipa/DroughtScan/blob/main/tests/docs/common_errors.md) — Troubleshooting guide.
+- [User Guide](https://github.com/PyDipa/DroughtScan/blob/main/docs/user_guide.md) — How to initialize and use DroughtScan objects.
+- [Visualization Guide](https://github.com/PyDipa/DroughtScan/blob/main/docs/visualization_guide.md) — Plotting methods and customization.
+- [Spatial Guide](https://github.com/PyDipa/DroughtScan/blob/main/docs/spatial_guide.md) — Gridded SPI-like/SIDI maps and their native-unit reverse.
+- [Statistical Diagnostics](https://github.com/PyDipa/DroughtScan/blob/main/docs/statistics_tools.md) — Distribution fitting and standardization tools.
+- [Common Errors](https://github.com/PyDipa/DroughtScan/blob/main/docs/common_errors.md) — Troubleshooting guide.
 ---
 ## Installation
 
@@ -109,7 +109,7 @@ It combines **statistical drought indices**, **quantitative analysis**, and **vi
 | `Temperature` | NetCDF or arrays | STI | Temperature variability |
 | `Teleindex` | CSV/Excel or arrays | (custom) | Large-scale climate drivers |
 
-All classes share the same base (`BaseDroughtAnalysis`) and produce the same core outputs: `ts`, `m_cal`, `spi_like_set`, `SIDI`, `CDN`. Some analyses only apply to some classes — see the capability table in the [User Guide](https://github.com/PyDipa/DroughtScan/blob/main/tests/docs/user_guide.md) §8.
+All classes share the same base (`BaseDroughtAnalysis`) and produce the same core outputs: `ts`, `m_cal`, `spi_like_set`, `SIDI`, `CDN`. Some analyses only apply to some classes — see the capability table in the [User Guide](https://github.com/PyDipa/DroughtScan/blob/main/docs/user_guide.md) §8.
 
 ---
 
@@ -171,7 +171,7 @@ All classes share the same base (`BaseDroughtAnalysis`) and produce the same cor
 - **`BFI()`**: Baseflow Index (requires the daily file, `data_path`).
 
 > **Note**: internal methods (prefixed with `_`) are used for calculations and should not be called directly.  
-> For detailed reference and examples, see the [User Guide](https://github.com/PyDipa/DroughtScan/blob/main/tests/docs/user_guide.md) and [Visualization Guide](https://github.com/PyDipa/DroughtScan/blob/main/tests/docs/visualization_guide.md).
+> For detailed reference and examples, see the [User Guide](https://github.com/PyDipa/DroughtScan/blob/main/docs/user_guide.md) and [Visualization Guide](https://github.com/PyDipa/DroughtScan/blob/main/docs/visualization_guide.md).
 
 ---
 
