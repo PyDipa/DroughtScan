@@ -1,0 +1,14 @@
+-- standardization | all | n=149 --
+   winner:            kde       err 0.80%   KS p_boot 0.766
+   admitted (p>=0.05): gaussian 0.338, gamma 0.876, pearson3 0.932, kde 0.766   [4/4 | non-preferred 3/3]
+   rejected (p<0.05):  -
+/Users/arianna/PyProjects/DroughtScan/drought_scan/utils/statistics.py:885: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+Recommended family: kde
+Best by AIC: gamma
+  gaussian: D=0.0557, err=2.23%
+  gamma: D=0.0389, err=1.27%
+  pearson3: D=0.0349, err=1.03%
+  kde: D=0.0338, err=0.80%
+January: kde
+July: kde

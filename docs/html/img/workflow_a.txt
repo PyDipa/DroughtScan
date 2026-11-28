@@ -1,0 +1,60 @@
+-- standardization | 1 | n=149 --
+   winner:            kde       err 1.16%   KS p_boot 0.550
+   admitted (p>=0.05): gamma 0.274, pearson3 0.290, kde 0.550   [3/4 | non-preferred 2/3]
+   rejected (p<0.05):  gaussian 0.000
+-- standardization | 2 | n=149 --
+   winner:            kde       err 0.92%   KS p_boot 0.618
+   admitted (p>=0.05): gamma 0.782, pearson3 0.776, kde 0.618   [3/4 | non-preferred 2/3]
+   rejected (p<0.05):  gaussian 0.000
+-- standardization | 3 | n=149 --
+   winner:            kde       err 1.35%   KS p_boot 0.260
+   admitted (p>=0.05): gamma 0.060, pearson3 0.526, kde 0.260   [3/4 | non-preferred 2/3]
+   rejected (p<0.05):  gaussian 0.012
+-- standardization | 4 | n=149 --
+   winner:            kde       err 1.24%   KS p_boot 0.438
+   admitted (p>=0.05): pearson3 0.178, kde 0.438   [2/4 | non-preferred 1/3]
+   rejected (p<0.05):  gaussian 0.044, gamma 0.010
+-- standardization | 5 | n=149 --
+   winner:            kde       err 1.40%   KS p_boot 0.060
+   admitted (p>=0.05): kde 0.060   [1/4 | non-preferred 0/3]
+   rejected (p<0.05):  gaussian 0.000, gamma 0.044, pearson3 0.018
+-- standardization | 6 | n=149 --
+   winner:            kde       err 0.94%   KS p_boot 0.458
+   admitted (p>=0.05): gaussian 0.572, gamma 0.302, pearson3 0.614, kde 0.458   [4/4 | non-preferred 3/3]
+   rejected (p<0.05):  -
+-- standardization | 7 | n=149 --
+   winner:            kde       err 0.70%   KS p_boot 0.964
+   admitted (p>=0.05): gamma 0.976, pearson3 0.736, kde 0.964   [3/4 | non-preferred 2/3]
+   rejected (p<0.05):  gaussian 0.018
+-- standardization | 8 | n=149 --
+   winner:            kde       err 0.80%   KS p_boot 0.758
+   admitted (p>=0.05): gaussian 0.324, gamma 0.842, pearson3 0.934, kde 0.758   [4/4 | non-preferred 3/3]
+   rejected (p<0.05):  -
+-- standardization | 9 | n=149 --
+   winner:            kde       err 0.97%   KS p_boot 0.376
+   admitted (p>=0.05): gaussian 0.052, gamma 0.272, pearson3 0.152, kde 0.376   [4/4 | non-preferred 3/3]
+   rejected (p<0.05):  -
+-- standardization | 10 | n=149 --
+   winner:            kde       err 0.98%   KS p_boot 0.068
+   admitted (p>=0.05): gamma 0.182, pearson3 0.240, kde 0.068   [3/4 | non-preferred 2/3]
+   rejected (p<0.05):  gaussian 0.006
+-- standardization | 11 | n=149 --
+   winner:            kde       err 1.25%   KS p_boot 0.202
+   admitted (p>=0.05): gamma 0.422, pearson3 0.414, kde 0.202   [3/4 | non-preferred 2/3]
+   rejected (p<0.05):  gaussian 0.000
+-- standardization | 12 | n=149 --
+   winner:            kde       err 1.05%   KS p_boot 0.830
+   admitted (p>=0.05): gamma 0.450, pearson3 0.618, kde 0.830   [3/4 | non-preferred 2/3]
+   rejected (p<0.05):  gaussian 0.004
+  Month  1: kde         (D = 0.0407)
+  Month  2: kde         (D = 0.0361)
+  Month  3: kde         (D = 0.0496)
+  Month  4: kde         (D = 0.0441)
+  Month  5: kde         (D = 0.0512)
+  Month  6: kde         (D = 0.0401)
+  Month  7: kde         (D = 0.0261)
+  Month  8: kde         (D = 0.0338)
+  Month  9: kde         (D = 0.0425)
+  Month 10: kde         (D = 0.0546)
+  Month 11: kde         (D = 0.0451)
+  Month 12: kde         (D = 0.0342)

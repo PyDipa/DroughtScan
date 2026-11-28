@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Getting started</h1>
+<p class="sommario">This section shows how to initialize a <b>Drought-Scan</b> analysis object (DSO), with practical notes on the most important options and how they change the behavior compared to defaults.</p>
+
+<h2 id="before-you-start">Before you start</h2>
+<div class="box attenzione"><b>Important note</b><p>Make sure you are running <b>the same Python interpreter</b> where DroughtScan and its dependencies have been installed.</p>
+<p>For example, if you installed with:</p>
+<pre><code class="testo">python3.10 -m pip install .</code></pre>
+<p>then you must also start your session with:</p>
+<pre><code class="testo">python3.10</code></pre>
+<p>or set the proper interpreter <code>python3.10</code> on your IDE and not another Python version.</p></div>
+<div class="box nota"><b>Interactive plots (pop-up windows)</b><p>If you want matplotlib figures to open in interactive windows instead of inline, add these lines <b>before</b> importing drought_scan:</p>
+<pre><code>import matplotlib
+matplotlib.use('Qt5Agg')
+import matplotlib.pyplot as plt</code></pre>
+<p>This requires <code>PyQt5</code> (install with <code>pip install PyQt5</code>). In Jupyter notebooks this is not needed — figures render inline by default.</p></div>
+
+<h2 id="from-files">Minimal setup (from files)</h2>
+<p>To run Drought-Scan you need at least:</p>
+<ul>
+  <li>A <b>precipitation dataset</b> in NetCDF format.</li>
+  <li>A <b>shapefile</b> delimiting the hydrographic basin of interest.</li>
+</ul>
+<div class="box nota"><b>Note</b><p>In <code>tests/data</code> you will find some datasets for running the following examples</p></div>
+<p>The tool will automatically:</p>
+<ol class="passi">
+  <li>Select the gridded data that fall within the shapefile.</li>
+  <li>Aggregate them spatially (area-weighted average).</li>
+  <li>Aggregate them temporally on a <strong>monthly basis</strong>.</li>
+</ol>
+<pre><code>import drought_scan as DS
+
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+prec_path  = 'tests/data/LAPrec1871.v1.1.nc'
+
+ds = DS.Precipitation(
+    prec_path=prec_path,
+    shape_path=shape_path,
+    start_baseline_year=1900,
+    end_baseline_year=1950,
+    basin_name='Po'  # only used for labeling/plots
+)
+
+print("Aggregated precipitation (ts):", ds.ts.shape)
+print("Monthly calendar (m_cal):", ds.m_cal[:5])
+print("SPI multi-scale set:", ds.spi_like_set.shape)
+print("SIDI (by 5 weighting scheme):", ds.SIDI.shape)
+print("CDN (cumulative SPI1 from the starting baseline year):", ds.CDN.shape)</code></pre>
+
+<h3 id="what-happens-here">What happens here</h3>
+<p>The library reads the NetCDF precipitation, clips/aggregates it over the basin shapefile, builds a monthly calendar (<code>m_cal</code>), and computes SPI (1–K), SIDI, and CDN over the <b>baseline</b> <code>start_baseline_year:end_baseline_year</code>.</p>
+<p>You can access the data as shown in the prints. For example, <code>ds.ts</code> is the monthly precipitation time series imported and aggregated at the river basin scale, while <code>ds.CDN</code> is the Cumulative Deviation from Normal. For the full list of variables and methods explore examples and usage notes below. You can also find a full list in the <a href="https://github.com/PyDipa/DroughtScan/blob/main/README.md">README</a> file.</p>
+
+<h2 id="from-arrays">Direct arrays instead of files</h2>
+<p>You can also bypass I/O entirely and pass your own arrays:</p>
+<pre><code>import numpy as np
+import drought_scan as DS
+
+# Example: 600 months of synthetic precipitation (positive) and a matching calendar
+ts = np.random.gamma(shape=2.0, scale=30.0, size=600)          # (T,)
+years = np.repeat(np.arange(1975, 2025), 12)[:600]
+months = np.tile(np.arange(1, 13), 50)[:600]
+m_cal = np.column_stack([months, years])                        # (T,2) -> [month, year]
+
+
+ds = DS.Precipitation(
+    ts=ts,
+    m_cal=m_cal,
+    shape_path=shape_path,
+    basin_name='Po_fantasy',
+    start_baseline_year=1981,
+    end_baseline_year=2010
+)</code></pre>
+<p>This is useful for customized pre-processing pipelines or when your data is already basin-aggregated.</p>
+<div class="box attenzione nuovo"><b>No maps from arrays</b><p>An object built from <code>ts</code>/<code>m_cal</code> has no grid, so the <a href="spatial.html">spatial methods</a> are not available.</p></div>
+
+<h2 id="next-steps">Next steps</h2>
+<div class="schede">
+  <a class="scheda" href="parameters.html"><b>Key parameters</b><span>Key parameters (and how to choose them).</span></a>
+  <a class="scheda" href="index-families.html"><b>Index families</b><span>Using different index families.</span></a>
+  <a class="scheda" href="classes.html"><b>The six classes</b><span>Streamflow (SQI), Pet and Balance (SPEI), Temperature, Teleindex.</span></a>
+</div>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

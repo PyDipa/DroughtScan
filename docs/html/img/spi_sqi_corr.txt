@@ -1,0 +1,5 @@
+Suggested season grouping (from optimal accumulation scale per month):
+  J: [7]
+  A: [8]
+  SONDJFMAMJ: [9, 10, 11, 12, 1, 2, 3, 4, 5, 6]
+Shape of R² matrix: (12, 36)

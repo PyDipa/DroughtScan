@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Drought Scan</h1>
+<p class="sommario"><b>Drought Scan</b> is a Python library implementing a multi-temporal and basin-scale approach for drought analysis. It is designed to provide advanced tools for evaluating drought severity and trends at the river basin scale by integrating meteorological and hydrological data.</p>
+<p>The methodology is described in the article: <i>Building a framework for a synoptic overview of drought</i> (<a href="https://www.sciencedirect.com/science/article/pii/S0048969724081063">Read the article</a>), and is continuously developed within the activities of Drought Central (<a href="https://droughtcentral.it">DroughtCentral</a>).</p>
+
+<h2 id="key-features">Key Features</h2>
+<ul>
+  <li>Calculation of standardized drought indices (e.g., SPI, SQI, SPEI, SPETI, STI) via parametric (zero-inflated Gamma, Pearson III, z-score) or non-parametric (KDE) methods — or your own, registered once.</li>
+  <li>Integration of precipitation, streamflow, PET, temperature, and teleconnection data for basin-level analysis.</li>
+  <li>Multi-temporal scales for flexibility in drought assessment.</li>
+  <li>Calibration of the multi-scale index (SIDI) against streamflow, global or seasonal, with block-bootstrap confidence intervals.</li>
+  <li>Benchmarks of the integrated index against linear and parametric rainfall–runoff kernels.</li>
+  <li>Spatial extension: gridded SPI-like/SIDI maps at every grid point within the basin.</li>
+  <li>Statistical diagnostics for distribution selection and goodness-of-fit evaluation.</li>
+  <li>Visualization tools for drought monitoring, deficit quantification, and seasonal analysis.</li>
+</ul>
+
+<h2 id="install">Installation</h2>
+<p>DroughtScan is available on <b><a href="https://pypi.org/project/droughtscan/">PyPI</a></b>. To install the latest stable version:</p>
+<pre><code class="testo">pip install droughtscan</code></pre>
+<div class="box nota"><b>Note</b><p>DroughtScan requires Python ≥3.9. If multiple Python versions are installed (e.g. 3.10 and 3.12), make sure pip and python refer to the same interpreter. You can check it by running</p>
+<pre><code class="testo">python --version
+pip --version</code></pre></div>
+<p>Drought Scan can be installed directly from this repository:</p>
+<pre><code class="testo">git clone https://github.com/PyDipa/DroughtScan.git
+cd DroughtScan
+pip install .</code></pre>
+<p>Install directly from GitHub (no local clone):</p>
+<pre><code class="testo">pip install git+https://github.com/PyDipa/DroughtScan.git</code></pre>
+<p>Dependencies listed in the repository will be installed automatically in your Python environment during the installation process. Refer to the pyproject.toml file for more details about the DroughtScan package.</p>
+
+<h2 id="where-to-start">Where to start</h2>
+<div class="schede">
+  <a class="scheda" href="concepts.html"><b>Core concepts</b><span>What Drought-Scan does, core attributes, weighting schemes.</span></a>
+  <a class="scheda" href="getting-started.html"><b>Getting started</b><span>How to initialize and use DroughtScan objects.</span></a>
+  <a class="scheda" href="parameters.html"><b>Key parameters</b><span>Key parameters (and how to choose them).</span></a>
+  <a class="scheda" href="deficit.html"><b>Trends and deficit</b><span>Trends and deficit quantification on the CDN.</span></a>
+  <a class="scheda" href="calibration.html"><b>SIDI calibration</b><span>Calibration of the multi-scale index (SIDI) against streamflow.</span></a>
+  <a class="scheda" href="visualization.html"><b>Plots</b><span>Plotting methods and customization.</span></a>
+  <a class="scheda" href="spatial.html"><b>Maps</b><span>Gridded SPI-like/SIDI maps and their native-unit reverse.</span></a>
+  <a class="scheda" href="statistics.html"><b>Statistical diagnostics</b><span>Distribution fitting and standardization tools.</span></a>
+  <a class="scheda" href="common-errors.html"><b>Common errors</b><span>Troubleshooting guide.</span></a>
+</div>
+
+<h2 id="how-to-use-this-guide">How to use this guide</h2>
+<ul class="nuovo">
+  <li><b>Search</b>: the box at the top left searches page titles, section headings and method names across the whole guide. Press <kbd>/</kbd> to jump into it, the arrow keys to choose, <kbd>Enter</kbd> to open.</li>
+  <li><b>On this page</b>: on the right, the outline of the page you are reading. Click a heading to get a link to it.</li>
+  <li><b>Examples</b>: every code block has a <i>Copy</i> button. Dashed blocks show what Python prints.</li>
+</ul>
+<p>The same content is available as Markdown in <a href="https://github.com/PyDipa/DroughtScan/tree/main/docs">docs</a>.</p>
+<p class="nuovo-leg nuovo">Review aid: blocks marked like this one have no source in the Markdown guides or in the README.</p>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

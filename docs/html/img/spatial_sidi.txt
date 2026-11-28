@@ -1,0 +1,7 @@
+/Users/arianna/DS2026/lib/python3.10/site-packages/numpy/lib/_nanfunctions_impl.py:2019: RuntimeWarning: Degrees of freedom <= 0 for slice.
+  var = nanvar(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+compute_spatial_sidi: 2561/30222 valid grid points.
+Running on 8 cores — may take up to 7 min.
+compute_spatial_sidi: 100% — done. (0/2561 points failed)
+(138, 219, 5)
+[   8 2003]

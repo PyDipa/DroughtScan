@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Index families · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Using different index families</h1>
+<p class="sommario"><code>calculation_method</code> (callable) — <i>index family for standardization</i>. Default: <code>f_kde</code> (non-parametric fit via Gaussian Kernel Density Estimation, Silverman bandwidth).</p>
+
+<h2 id="the-four-built-in-methods">Available methods</h2>
+<p>Available (in <code>drought_scan.utils</code>):</p>
+<div class="tab"><table>
+<tr><th>Method</th><th>Description</th><th>Practical guidance</th></tr>
+<tr><td><code>f_spi</code></td><td>standardization via <b>Gamma</b> distribution. Best for <b>positive, right-skewed</b> data (e.g., precipitation). Generally used for SPI.</td><td>Use for precipitation-like data when you want Gamma-based SPI.</td></tr>
+<tr><td><code>f_spei</code></td><td><b>Pearson III</b> distribution. Handles <b>real-valued, negative and/or skewed</b> data. Generally used for SPEI. Also suited for precipitation.</td><td>Use for <b>SPEI-style</b> applications (precip–PET, can be negative).</td></tr>
+<tr><td><code>f_kde</code> <span class="etichetta fatto">default</span></td><td>Non-parametric standardization using Gaussian KDE <i>(default for all classes since v3.1.0)</i>.</td><td>Use (default) for any type of data, especially when unsure about the parametric family.</td></tr>
+<tr><td><code>f_zscore</code></td><td>standard z-score. Best when data are <b>approximately Gaussian</b> (real-valued); no parametric skew modeling.</td><td>Use when you trust normality and prefer a simpler transform.</td></tr>
+</table></div>
+<p>To verify which distribution best fits your data, see the diagnostic tools in <a href="statistics.html">Statistical diagnostics</a>.</p>
+
+<h2 id="recommended-per-class">Domain of values and recommended methods</h2>
+<p>All classes default to <code>f_kde</code> (non-parametric, since v3.1.0). However, depending on the variable's statistical properties, you may prefer a parametric method:</p>
+<div class="tab"><table>
+<tr><th>Class</th><th>Recommended method</th></tr>
+<tr><td><code>Precipitation</code></td><td>strictly positive, strongly skewed → <code>f_spi</code> (Gamma) is the classical choice.</td></tr>
+<tr><td><code>Streamflow</code></td><td>strictly positive, strongly skewed, with possible zeros/missing → <code>f_spi</code> (Gamma), with special handling for gaps.</td></tr>
+<tr><td><code>Pet</code></td><td>positive but less skewed → <code>f_kde</code> (default) or <code>f_zscore</code>.</td></tr>
+<tr><td><code>Balance</code> (P–PET)</td><td>can be negative as well as positive → <code>f_spei</code> (Pearson III) is the standard SPEI transform.</td></tr>
+<tr><td><code>Temperature</code></td><td>Since temperature is generally close to Gaussian and can take both positive and negative values, <code>f_zscore</code> is also a natural choice and can be passed explicitly.</td></tr>
+<tr><td><code>Teleindex</code></td><td>You can switch to <code>f_zscore</code> if the series is close to Gaussian, or to <code>f_spei</code> for robustness with skewed series.</td></tr>
+</table></div>
+
+<h2 id="switching-method">Switching method</h2>
+<p>Switch to <b>SPEI-like</b> behavior (Pearson III) or plain z-score: by specifying the index name the plots will have the proper labels.</p>
+<pre><code>from drought_scan.utils import f_spi, f_zscore, f_spei, f_kde
+import drought_scan as DS
+from functools import partial
+
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+prec_path  = 'tests/data/LAPrec1871.v1.1.nc'
+
+ds = DS.Precipitation(
+    prec_path=prec_path,
+    shape_path=shape_path,
+    start_baseline_year=1981,
+    end_baseline_year=2010,
+    basin_name='Po',
+    calculation_method=f_spei,     # Pearson III
+    index_name='SPI (Pearson3)'
+)
+
+ds2 = DS.Precipitation(
+    prec_path=prec_path,
+    shape_path=shape_path,
+    start_baseline_year=1981,
+    end_baseline_year=2010,
+    basin_name='Po',
+    calculation_method=f_zscore,   # z-score
+    index_name='SPI (Zscore)'
+)
+
+ds3 = DS.Precipitation(
+    prec_path=prec_path,
+    shape_path=shape_path,
+    start_baseline_year=1981,
+    end_baseline_year=2010,
+    basin_name='Po',
+    calculation_method=partial(f_kde, log_transform=True),   # True is already the default
+    index_name='SPI (f_kde) '
+)</code></pre>
+
+<h2 id="checking-the-fit">Checking the fit</h2>
+<p>User can easily check the calibration obtained by the methods:</p>
+<pre><code>ref_month = 3 #reference month (march in the example)
+k = 6 # month-scale
+ds.plot_spi_fit(K=k,month=ref_month)
+
+ds2.plot_spi_fit(K=k,month=ref_month)
+
+ds3.plot_spi_fit(K=k,month=ref_month)</code></pre>
+<!--fig:spi_fit_families--><figure class="fig"><img src="img/spi_fit_families.png" alt="" loading="lazy"><figcaption><code>ds3.plot_spi_fit(K=6, month=3)</code> (KDE, baseline 1981–2010).</figcaption></figure><!--/fig:spi_fit_families-->
+<p>See also <a href="visualization.html#fitted-curve-plot-spi-fit"><code>plot_spi_fit</code></a> in the Visualization Guide.</p>
+
+<h2 id="your-own-method">Your own method</h2>
+<p>Every method lives in a registry (<code>drought_scan.utils.drought_indices</code>) that tells the library how to go from native units to the index and back. A custom function with the same signature as the <code>f_*</code> functions works everywhere (forward fit, <code>native_to_spi</code> / <code>spi_to_native</code>, deficits, spatial maps) once registered:</p>
+<pre><code>from drought_scan.utils.drought_indices import register_standardization
+register_standardization(my_method,
+                         to_index=lambda x, p: ...,    # native -&gt; index, one (scale, month) fit
+                         to_native=lambda z, p: ...,   # its exact inverse
+                         n_fit_params=2, n_c2r=2)</code></pre>
+<p>An unregistered method is rejected at construction with the list of the available ones.</p>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

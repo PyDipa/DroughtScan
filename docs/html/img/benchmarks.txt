@@ -1,0 +1,7 @@
+Starting Nash kernel benchmark...
+  Nash kernel: R²=0.663  L=20  n=0.56   τ=7.67
+0.5648993938572968 7.6736539414572675 20 0.6629219332051091
+Starting IHACRES benchmark...
+  IHACRES: R²=0.667  K=20  τ_fast=2.27  τ_slow=13.38  α=0.53
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:3851: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()

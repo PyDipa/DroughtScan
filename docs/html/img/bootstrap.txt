@@ -1,0 +1,90 @@
+Starting correlation analysis...
+Best correlation: R2  = 0.706 (K=16, Weight=geometrically decreasing weights (geodw))
+  block bootstrap: B=500, L=72 months (6y) circular blocks over 59 overlap years (rebuilds the full SPI pipeline 500x on 4 workers)...
+  junction contamination (L=72 months / 6y, 10 blocks over T=708 months):
+    K    masked%   eff_N
+     1     0.0      708
+     2     1.4      698
+     3     2.8      688
+     4     4.2      678
+     5     5.6      668
+     6     7.1      658
+     7     8.5      648
+     8     9.9      638
+     9    11.3      628
+    10    12.7      618
+    11    14.1      608
+    12    15.5      598
+    13    16.9      588
+    14    18.4      578
+    15    19.8      568
+    16    21.2      558
+    17    22.6      548
+    18    24.0      538
+    19    25.4      528
+    20    26.8      518
+    21    28.2      508
+    22    29.7      498
+    23    31.1      488
+    24    32.5      478
+    25    33.9      468
+    26    35.3      458
+    27    36.7      448
+    28    38.1      438
+    29    39.5      428
+    30    41.0      418
+    31    42.4      408
+    32    43.8      398
+    33    45.2      388
+    34    46.6      378
+    35    48.0      368
+    36    49.4      358
+/Users/arianna/PyProjects/DroughtScan/drought_scan/utils/visualization.py:351: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1342: UserWarning: No artists with labels found to put in legend.  Note that artists whose label start with an underscore are ignored when legend() is called with no argument.
+  plt.legend(fontsize=12)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1344: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1344: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1364: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1364: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1364: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1373: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1373: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1373: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1373: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+Best K per weighting scheme:
+   equal weights (ew)                       K=7   R2=0.683  mean_age=2.0m
+   linearly decreasing weights (lindw)      K=11  R2=0.696  mean_age=2.5m
+   geometrically decreasing weights (geodw) K=16  R2=0.706  mean_age=3.4m
+   linearly increasing weights (liniw)      K=5   R2=0.658  mean_age=1.5m
+   geometrically increasing weights (geoiw) K=5   R2=0.654  mean_age=1.6m
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1395: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1395: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1395: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1395: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1395: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+
+  --- bootstrap peak summary (per weighting scheme) ---
+   ew       peak K=7    [6, 11]      peak R2=0.683  [0.598, 0.746]
+   lindw    peak K=11   [9, 19]      peak R2=0.696  [0.618, 0.764]
+   geodw    peak K=16   [11, 34]     peak R2=0.706  [0.629, 0.780]
+   liniw    peak K=5    [4, 6]       peak R2=0.658  [0.574, 0.721]
+   geoiw    peak K=5    [4, 6]       peak R2=0.654  [0.571, 0.718]
+  Note: not distinguishable (overlapping bootstrap CI, same marker in Fig. 3):
+    - liniw, geoiw
+    - lindw, geodw
+  Most economical top-R2 scheme: liniw (K=5 [4, 6], R2=0.658 [0.574, 0.721]) (statistically tied on R2 with: ew, geodw, geoiw, lindw)

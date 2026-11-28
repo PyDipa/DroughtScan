@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key parameters · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Key parameters (and how to choose them)</h1>
+<p class="sommario">Below are the most impactful options, with defaults and when you might want to change them.</p>
+
+<h2 id="all-the-arguments">All the arguments</h2>
+<div class="tab"><table>
+<tr><th>Argument</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>K</code> (int)</td><td><code>36</code></td><td><i>maximum temporal scale for SPI/SIDI</i>. <a href="#k">More</a></td></tr>
+<tr><td><code>threshold</code> (float)</td><td><code>-1</code> (<code>+1</code> for <code>Pet</code> and <code>Temperature</code>)</td><td><i>severity threshold for events (e.g., on SIDI)</i>. <a href="#threshold">More</a></td></tr>
+<tr><td><code>calculation_method</code> (callable)</td><td><code>f_kde</code></td><td><i>index family for standardization</i>. See <a href="index-families.html">Index families</a>.</td></tr>
+<tr><td><code>weight_index</code> (int)</td><td><code>2</code></td><td><i>weighting scheme for SIDI aggregation across scales</i>. <a href="#weight-index">More</a></td></tr>
+<tr><td><code>start_baseline_year</code>, <code>end_baseline_year</code> (int)</td><td>–</td><td><i>climatological baseline</i>. <a href="#baseline">More</a></td></tr>
+<tr><td><code>index_name</code> (str)</td><td><code>'SPI'</code></td><td>label used in outputs/plots.</td></tr>
+<tr><td><code>verbose</code> (bool)</td><td><code>True</code></td><td>print initialization details (every class).</td></tr>
+<tr><td><code>basin_name</code></td><td>–</td><td>only used for labeling/plots.</td></tr>
+<tr><td><code>rolling</code></td><td><code>False</code></td><td>Gridded import only: use rolling 30-day windows instead of calendar months.</td></tr>
+</table></div>
+
+<h2 id="k">K</h2>
+<p>Interpretation: <code>K</code> sets the longest memory of your indices.</p>
+<div class="tab"><table>
+<tr><th class="n">K</th><th>Horizon</th><th>Use</th></tr>
+<tr><td class="n"><b>36</b></td><td>3 years</td><td>good general-purpose horizon for basin-scale drought.</td></tr>
+<tr><td class="n">60</td><td>5 years</td><td>emphasizes slow/structural deficits (useful for long-term storage anomalies or policy assessments).</td></tr>
+<tr><td class="n">24</td><td>2 years</td><td>focuses on shorter integrated dynamics.</td></tr>
+</table></div>
+<p>In short, larger <code>K</code> → longer memory and smoother signals.</p>
+
+<h2 id="threshold">threshold</h2>
+<p>Default: <code>-1</code> (<code>+1</code> for <code>Pet</code> and <code>Temperature</code>, where high values are the critical ones). Meaning: events below the threshold are flagged as severe.</p>
+<ul>
+  <li><code>-1</code> corresponds to 1 standard deviation below the mean of a standardized index.</li>
+  <li>In the Po River case study (see paper), <code>-1</code> proved effective for <b>severe</b> drought identification; adjust for your basin by comparing the SIDI with some observed impact variable.</li>
+</ul>
+
+<h2 id="weight-index">weight_index</h2>
+<p>Default: <code>2</code> (geometrically decreasing), for every class. This is the column that plots and exports read <i>before</i> any calibration.</p>
+<div class="tab"><table>
+<tr><th class="c">Value</th><th>Scheme</th></tr>
+<tr><td class="c">0</td><td>equal weights</td></tr>
+<tr><td class="c">1</td><td>linear decreasing</td></tr>
+<tr><td class="c"><b>2</b></td><td><b>geometrically decreasing</b> <i>(default; favors recent months)</i></td></tr>
+<tr><td class="c">3</td><td>linear increasing</td></tr>
+<tr><td class="c">4</td><td>geometrically increasing</td></tr>
+</table></div>
+<p>In practice, decreasing schemes (1–2) often improve responsiveness to recent conditions while preserving multi-scale context.</p>
+<div class="box nota"><b>After a calibration</b><p>After a calibration against a streamflow the default column changes (see <a href="calibration.html#which-column-is-read-by-default">SIDI calibration</a>): the committed <code>optimal_weight_index</code> after a global calibration, <code>0</code> (equal weights) after a seasonal one. <code>ds_balance</code> always defaults to <code>0</code>.</p></div>
+
+<h2 id="baseline">Baseline</h2>
+<p><code>start_baseline_year</code>, <code>end_baseline_year</code>: choose a stable, representative period (e.g., <b>1981–2010</b>). The baseline impacts index standardization and, consequently, event thresholds.</p>
+
+<h2 id="defaults">Defaults</h2>
+<div class="tab"><table>
+<tr><th>Parameter</th><th>Recommendation</th></tr>
+<tr><td><b>Baseline</b></td><td>a stable and representative climatological period of at least 30 years is recommended. 50 years is good. Using the same baseline across precipitation and streamflow analyses ensures comparability of results.</td></tr>
+<tr><td><b>Threshold</b></td><td>a good starting point is <b>–1</b>, corresponding to one standard deviation below the mean of the standardized index. This level is widely used in drought monitoring (e.g. to flag <i>severe drought</i>). You can easily adjust the threshold (e.g. –1.5 for stricter detection) and test the impact on event identification.</td></tr>
+</table></div>
+<p>These defaults can be visualized through:</p>
+<pre><code>import drought_scan as DS
+
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+prec_path  = 'tests/data/LAPrec1871.v1.1.nc'
+
+ds = DS.Precipitation(
+    prec_path=prec_path,
+    shape_path=shape_path,
+    start_baseline_year=1900,
+    end_baseline_year=1950,
+    basin_name='Po'  # only used for labeling/plots
+)
+
+ds.plot_scan()
+ds.plot_trends()</code></pre>
+<!--fig:scan_default--><figure class="fig"><img src="img/scan_default.png" alt="" loading="lazy"><figcaption><code>ds.plot_scan()</code> with the defaults (baseline 1900–1950).</figcaption></figure><!--/fig:scan_default-->
+<!--fig:plot_scan--><figure class="fig"><img src="img/plot_scan.png" alt="" loading="lazy"><figcaption><code>plot_scan</code> on the Po basin, zoom 2000–2010 (see the Visualization Guide).</figcaption></figure><!--/fig:plot_scan-->
+<p>which show how baseline and threshold affect the scan of SPI/SIDI/CDN time series and the detection of drought episodes.</p>
+<div class="box attenzione"><b>Obsolete: severe_events_old</b><p><code>ds.severe_events_old()</code> (event detection and deficit per event) is <b>obsolete</b>: it is kept only to reproduce the first publication of the method (Di Paola et al., 2025) and has known defects listed in its docstring. Do not use it for new analyses.</p></div>
+<p>Please see the <a href="visualization.html">Visualization Guide</a> for further details about plotting methods.</p>
+
+<h2 id="choosing-by-intent">Choosing K and threshold by intent</h2>
+<div class="tab"><table>
+<tr><th>Goal</th><th>Settings</th></tr>
+<tr><td><b>Operational monitoring</b> (recent conditions matter)</td><td><code>K=24–36</code>, <code>weight_index=2</code>, <code>threshold=-1</code> (severe).</td></tr>
+<tr><td><b>Risk screening / structural deficits</b></td><td><code>K=48–60</code>, consider testing <code>threshold</code> between <code>-1</code> and <code>-1.5</code> depending on desired sensitivity.</td></tr>
+<tr><td><b>Research sensitivity analysis</b></td><td>grid-search over <code>K ∈ {24,36,48,60}</code> and weighting schemes to see stability of drought episodes in your basin.</td></tr>
+</table></div>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

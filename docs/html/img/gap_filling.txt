@@ -1,0 +1,3 @@
+Best K: 16 Best weight index (SIDI): 2
+Note: SIDI calibrated GLOBALLY (set_optimal_SIDI): K=16; default column weight_index=2 (geodw).
+Gap filling completed. 1 values updated.

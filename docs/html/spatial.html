@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maps · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Spatial Extension</h1>
+<p class="sommario">This section documents the <b>spatial analysis tools</b> available in Drought-Scan. While the standard workflow aggregates gridded data to a single basin-average time series, the spatial extension computes the <b>SPI-like index and the SIDI at every grid point</b> within the basin, producing spatially distributed maps at a target date.</p>
+
+<h2 id="which-objects-can-be-mapped">Overview</h2>
+<p>When an object is initialized from a gridded NetCDF file (with a shapefile), the library retains the full 3D grid (<code>n_months × n_rows × n_cols</code>) before spatial aggregation. The spatial methods replicate the same pipeline as the basin-level index — standardization, weighted ensemble mean, standardization on the baseline — independently at each valid grid point, so a pixel's SIDI is exactly what <code>ds.SIDI</code> would be for a basin made of that pixel alone.</p>
+<div class="tab"><table>
+<tr><th>Class</th><th>Grid used</th><th>Maps of</th></tr>
+<tr><td><code>Precipitation</code></td><td><code>ds.Pgrid</code></td><td>SPI, SIDI</td></tr>
+<tr><td><code>Pet</code></td><td><code>ds.PETgrid</code></td><td>SPETI, SIDI</td></tr>
+<tr><td><code>Balance</code></td><td><code>ds.prec_grid − ds.pet_grid</code> (pixel-wise P − PET)</td><td>SPEI, SIDI</td></tr>
+<tr><td><code>Temperature</code></td><td><code>ds.Tgrid</code></td><td>STI, SIDI</td></tr>
+</table></div>
+<p>Objects built from <code>ts</code>/<code>m_cal</code> (no grid), <code>Streamflow</code> and <code>Teleindex</code> have no spatial maps and raise a clear error. A <code>Balance</code> whose P and PET grids have different spatial resolutions cannot be mapped pixel by pixel (a warning is issued at import).</p>
+<p>The maps are stored in the object and drawn with <code>plot_spatial()</code>.</p>
+<div class="box nota"><b>Note on performance</b><p>Computing the index at many scales for every grid point is computationally intensive. The library parallelizes the computation across all available CPU cores with <code>joblib</code>, and skips degenerate grid points (all-NaN, e.g. outside the shapefile, or constant series) before starting. An estimated completion time is printed at the beginning of the run.</p></div>
+
+<h2 id="two-methods-one-date">Two methods, two products, one date</h2>
+<div class="confronto">
+<div>
+  <h4>spatial_sidi()</h4>
+  <p><code>ds.SIDI_grid</code> (the SIDI, all weighting schemes) and <code>ds.spatial_K</code>.</p>
+</div>
+<div>
+  <h4>spatial_spi()</h4>
+  <p><code>ds.SPI_grid</code> (the SPI-like index at the requested windows) and <code>ds.reverse_SPI_grid</code> (its native-unit deficit/surplus).</p>
+</div>
+</div>
+<p>All the maps stored on the object refer to <b>one</b> date, <code>ds.spatial_timestamp</code> (see <a href="#the-shared-date">The spatial timestamp</a>).</p>
+
+<h2 id="spatial-sidi">spatial_sidi</h2>
+<pre><code>ds.spatial_sidi(
+    timestamp=None,
+    K=None,
+    seasonal_params=None,
+    agg=None,
+    seasons=None
+)</code></pre>
+<div class="tab"><table>
+<tr><th>Parameter</th><th>Type</th><th>Meaning</th></tr>
+<tr><td><code>timestamp</code></td><td>tuple <code>(month, year)</code>, optional</td><td>Target date. Default: the stored <code>ds.spatial_timestamp</code> if a previous spatial call set one, else the last month of <code>ds.m_cal</code>.</td></tr>
+<tr><td><code>K</code></td><td>int or sequence of 5 int, optional</td><td>Month-scale(s) of the SIDI ensemble: one value for all five weighting schemes, or one per scheme (as <code>analyze_correlation</code>'s <code>best_k_per_weight</code>). <code>ds.K</code> is never modified. Default: <b>whatever calibration the object carries</b> — <code>ds.seasonal_params</code> if a seasonal SIDI was committed, else <code>ds.optimal_k</code> if a global one was, else <code>ds.K</code> — so the grid matches <code>ds.SIDI</code>. A printed note says which calibration is followed.</td></tr>
+<tr><td><code>seasonal_params</code></td><td>dict, optional</td><td>A seasonal calibration to map <b>without committing it</b>. Two shapes are accepted: the <code>set_optimal_SIDI_seasonal</code> wrapper (i.e. <code>ds.seasonal_params</code>), which carries <code>'seasons'</code> and <code>'config'</code>; the raw output of <code>analyze_correlation_seasonal()</code>. Then also pass <code>agg=</code> (or <code>seasons=</code>) so months can be mapped to seasons; it falls back to a committed <code>ds.seasonal_params['agg']</code> if present. <code>K</code> is resolved to the per-scheme optima (<code>best_k_per_weight</code>) of the season containing <code>timestamp</code>, overriding any <code>K</code> passed, and each pixel is standardized on that season's baseline months only — the same per-season reference as the seasonal SIDI.</td></tr>
+<tr><td><code>agg</code></td><td>str, optional</td><td><code>'quarter'</code>, <code>'semiannual'</code>, <code>'four-monthly'</code>, <code>'monthly'</code> or <code>'custom'</code>. Only used with the raw <code>analyze_correlation_seasonal</code> output; must match the <code>agg</code> it was computed with.</td></tr>
+<tr><td><code>seasons</code></td><td>dict, optional</td><td><code>{season_name: [month_ints]}</code> for <code>agg='custom'</code> — same role as <code>agg</code>.</td></tr>
+</table></div>
+<h3 id="stored-attributes">Stored attributes</h3>
+<div class="tab"><table>
+<tr><th>Attribute</th><th>Content</th></tr>
+<tr><td><code>ds.SIDI_grid</code></td><td>ndarray <code>(n_rows, n_cols, 5)</code> — the SIDI at the target date, one layer per weighting scheme (<code>ds.SIDI_grid[:, :, weight_index]</code>).</td></tr>
+<tr><td><code>ds.spatial_K</code></td><td>the K used (scalar or one per scheme).</td></tr>
+<tr><td><code>ds.spatial_timestamp</code></td><td>ndarray <code>(2,)</code>, <code>[month, year]</code>.</td></tr>
+</table></div>
+<p>Grid points with degenerate series remain <code>np.nan</code>.</p>
+<div class="box attenzione"><b>Gotcha</b><p><code>spatial_sidi</code> stores into <code>ds</code> and returns <code>None</code>. Do not write <code>A = ds.spatial_sidi(...)</code>.</p></div>
+<div class="box esempio"><b>Example</b>
+<pre><code>import drought_scan as DS
+
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+prec_path  = 'tests/data/LAPrec1871.v1.1.nc'
+
+ds = DS.Precipitation(
+    prec_path=prec_path,
+    shape_path=shape_path,
+    start_baseline_year=1900,
+    end_baseline_year=1950,
+    basin_name='Po'
+)
+
+ds.spatial_sidi()                                 # last month of the record
+ds.spatial_sidi(timestamp=(8, 2003), K=36)        # August 2003, explicit K
+print(ds.SIDI_grid.shape)                         # (n_rows, n_cols, 5)
+print(ds.spatial_timestamp)                       # [8, 2003]</code></pre></div>
+<!--fig:spatial_sidi--><pre class="uscita"><code>(138, 219, 5)
+[   8 2003]</code></pre><!--/fig:spatial_sidi-->
+
+<h3 id="mapping-a-calibrated-sidi">Mapping a calibrated SIDI</h3>
+<div class="tab"><table>
+<tr><th>Case</th><th>What to do</th></tr>
+<tr><td><b>A.</b> Known K, nothing committed</td><td>Pass <code>K</code> directly.</td></tr>
+<tr><td><b>B.</b> Global calibration committed (<code>set_optimal_SIDI(..., overwrite=True)</code>)</td><td><code>spatial_sidi()</code> with no <code>K</code> uses <code>ds.optimal_k</code>, and <code>plot_spatial</code> defaults to <code>ds.optimal_weight_index</code>.</td></tr>
+<tr><td><b>C.</b> Seasonal calibration, <i>Way 1</i> — without committing</td><td>Pass the raw <code>analyze_correlation_seasonal()</code> output and its <code>agg</code>; <code>ds.SIDI</code> and <code>ds.seasonal_params</code> are left untouched.</td></tr>
+<tr><td><b>C.</b> Seasonal calibration, <i>Way 2</i> — commit first</td><td>After <code>set_optimal_SIDI_seasonal(overwrite=True)</code>, <code>spatial_sidi()</code> with no argument detects it and reuses <code>ds.seasonal_params</code>; after a seasonal calibration <code>plot_spatial</code> defaults to <code>weight_index=0</code> (equal weights).</td></tr>
+</table></div>
+<p><b>C. Seasonal calibration.</b> A single global <code>K</code> cannot replicate the seasonal SIDI: each season has its own K per scheme and its own baseline months. Both routes resolve the season from <code>timestamp</code>.</p>
+<pre><code># A. Known K, nothing committed
+ds.spatial_sidi(K=8)
+ds.plot_spatial(var='SIDI', weight_index=0)
+
+# B. Global calibration committed
+ds.set_optimal_SIDI(optimal_k=A['best_k_per_weight'], optimal_weight_index=0, overwrite=True)
+ds.spatial_sidi()
+ds.plot_spatial(var='SIDI')
+
+# C. Way 1 — without committing
+S = ds.analyze_correlation_seasonal(streamflow, agg='semiannual')
+ds.spatial_sidi(seasonal_params=S, agg='semiannual', timestamp=(1, 2022))
+ds.plot_spatial(var='SIDI', weight_index=0)
+
+# C. Way 2 — commit first
+ds.set_optimal_SIDI_seasonal(S, agg='semiannual', overwrite=True)
+ds.spatial_sidi(timestamp=(1, 2022))
+ds.plot_spatial(var='SIDI')</code></pre>
+<!--fig:spatial_seasonal--><figure class="fig"><img src="img/spatial_seasonal.png" alt="" loading="lazy"><figcaption>Way 1 with <code>timestamp=(1, 2019)</code>: the test data end in 2019, so January 2022 is not available.</figcaption></figure><!--/fig:spatial_seasonal-->
+<div class="box nota"><b>Note</b><p>If both <code>K</code> and <code>seasonal_params</code> are passed, <code>seasonal_params</code> wins.</p></div>
+
+<h2 id="spatial-spi">spatial_spi</h2>
+<p>For each valid grid point and each requested window W (accumulation scale), computes the SPI-like index at the target date and its <b>native-unit reverse</b>: the deficit/surplus over the last W months, relative to the index = 0 reference, obtained with the exact inverse of the pixel's fitted distribution (the same <code>spi_to_native</code> used at basin level, whatever the <code>calculation_method</code>: zero-inflated Gamma, Pearson III, KDE, z-score, or a registered custom method). Units are millimetres for the cumulative variables. The windows are <b>not</b> capped by <code>K</code>.</p>
+<pre><code>ds.spatial_spi(
+    windows=None,      # list of int (months); default [24, 36, 60, 120]
+    timestamp=None     # default: stored spatial_timestamp, else last month
+)</code></pre>
+<h3 id="spatial-spi-stored-attributes">Stored attributes</h3>
+<div class="tab"><table>
+<tr><th>Attribute</th><th>Content</th></tr>
+<tr><td><code>ds.SPI_grid</code></td><td>dict <code>{window: ndarray (n_rows, n_cols)}</code> — the SPI-like index.</td></tr>
+<tr><td><code>ds.reverse_SPI_grid</code></td><td>dict <code>{window: ndarray (n_rows, n_cols)}</code> — the native-unit deficit/surplus. Real values everywhere the index is defined, <b>including</b> inside the near-neutral band: <code>plot_spatial</code> greys that band out at draw time, the data are not zeroed. <code>NaN</code> only where the index is undefined (record shorter than the window, gaps).</td></tr>
+<tr><td><code>ds.spatial_timestamp</code></td><td>ndarray <code>(2,)</code>.</td></tr>
+</table></div>
+<pre><code>ds.spatial_spi(windows=[12, 36, 60, 120])
+print(list(ds.SPI_grid))                 # [12, 36, 60, 120]
+print(ds.reverse_SPI_grid[60].shape)     # (n_rows, n_cols)</code></pre>
+<!--fig:spatial_spi--><pre class="uscita"><code>[12, 36, 60, 120]
+(138, 219)</code></pre><!--/fig:spatial_spi-->
+
+<h2 id="the-shared-date">The spatial timestamp</h2>
+<p>The two methods share one rule, so all the maps on the object always refer to the same date:</p>
+<ol class="passi">
+  <li><b>Which date.</b> <code>timestamp=(month, year)</code> if given; otherwise the stored <code>ds.spatial_timestamp</code> (set by any previous <code>spatial_sidi</code> / <code>spatial_spi</code> call); otherwise the last month of <code>ds.m_cal</code>.</li>
+  <li><b>When the date changes</b>, every product of the <i>other</i> method is removed, with a warning: <code>spatial_sidi</code> at a new date removes <code>SPI_grid</code> and <code>reverse_SPI_grid</code>; <code>spatial_spi</code> at a new date removes <code>SIDI_grid</code> and <code>spatial_K</code>. Rerun that method for the new date.</li>
+</ol>
+<pre><code>ds.spatial_sidi(timestamp=(8, 2003))   # SIDI_grid at Aug 2003
+ds.spatial_spi(windows=[12])           # inherits Aug 2003 — SIDI_grid kept
+ds.spatial_spi(windows=[12], timestamp=(9, 2003))</code></pre>
+<pre class="uscita"><code>UserWarning: spatial timestamp changed from [8 2003] to [9 2003]: the spatial_sidi()
+products (SIDI_grid, spatial_K) referred to the old date and have been removed ...</code></pre>
+
+<h2 id="plot-spatial">plot_spatial</h2>
+<pre><code>ds.plot_spatial(
+    var='SIDI',          # 'SIDI', 'SPI' or 'reverse_spi'
+    weight_index=None,   # SIDI layer; default as every other SIDI consumer (below)
+    month_scale=None,    # required for 'SPI' / 'reverse_spi': a key of SPI_grid
+    ax=None,             # external axes for multi-panel figures
+    title=None,          # default: index name and date
+    cmap=None,           # default: the library's drought palette (reversed if threshold &gt; 0)
+    neutral_band=0.5     # 'reverse_spi' only: grey out |index| &lt; neutral_band (0/None: off)
+)</code></pre>
+<ul>
+  <li><code>weight_index</code> default: the committed <code>optimal_weight_index</code> after a global calibration, <code>0</code> after a seasonal one, else the construction <code>weight_index</code> (2 unless set) — see <a href="calibration.html#which-column-is-read-by-default">which column is read by default</a>.</li>
+  <li>Labels use the object's index name (SPI, SPETI, SPEI, STI, ...).</li>
+  <li><code>var='CDN'</code> is not accepted: the library does not map the CDN.</li>
+</ul>
+<p>Returns the <code>matplotlib.axes.Axes</code>.</p>
+<pre><code>ds.plot_spatial()                                  # SIDI, default layer
+ds.plot_spatial(var='SPI', month_scale=12)         # SPI-12
+ds.plot_spatial(var='reverse_spi', month_scale=60) # deficit/surplus over 60 months
+ds.plot_spatial(var='SIDI', weight_index=0, title='SIDI (equal weights) — August 2003')
+
+import matplotlib.pyplot as plt
+fig, axs = plt.subplots(1, 3, figsize=(18, 5))
+ds.plot_spatial(var='SIDI', ax=axs[0])
+ds.plot_spatial(var='SPI', month_scale=36, ax=axs[1])
+ds.plot_spatial(var='SPI', month_scale=12, ax=axs[2])
+plt.tight_layout()</code></pre>
+<!--fig:plot_spatial--><figure class="fig"><img src="img/plot_spatial.png" alt="" loading="lazy"><figcaption><code>ds.plot_spatial(var='SIDI', weight_index=0, title='SIDI (equal weights) — August 2003')</code>.</figcaption></figure><!--/fig:plot_spatial-->
+
+<h2 id="practical-notes">Practical notes</h2>
+<div class="tab"><table>
+<tr><th>Topic</th><th>Note</th></tr>
+<tr><td><b>Compute once per date, plot many times.</b></td><td><code>plot_spatial</code> reads the stored maps; to change date, rerun the spatial methods (see <a href="#the-shared-date">The spatial timestamp</a>).</td></tr>
+<tr><td><b>Baseline consistency.</b></td><td>The pixels use the object's <code>start_baseline_year</code> / <code>end_baseline_year</code>; keep it consistent with the basin-level analysis.</td></tr>
+<tr><td><b>Computation time.</b></td><td>On a standard laptop (8 cores), ~2500 valid grid points at K=36 take approximately 5–10 minutes for <code>spatial_sidi</code>.</td></tr>
+<tr><td><b>Degenerate points.</b></td><td>Points with all-NaN or constant series are excluded and stay <code>np.nan</code>; the number of valid points and any per-point failure are printed at runtime.</td></tr>
+</table></div>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

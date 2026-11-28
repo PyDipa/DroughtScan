@@ -1,0 +1,6 @@
+Found 15 missing dates — filling with NaN
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:6171: RuntimeWarning: All-NaN slice encountered
+  block_min = np.nanmin(blocks, axis=1)  # minimum per block
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:6243: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+Baseflow Index: 0.708

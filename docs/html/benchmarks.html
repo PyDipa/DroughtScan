@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmarks · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Benchmarks for D(SPI)</h1>
+<p class="sommario">These methods (Precipitation, Pet, Balance) fit simpler or alternative models of SQI1 from the same driver, to measure what D(SPI) adds. All of them report <b>R² as the squared Pearson correlation</b> — the same definition used by <code>analyze_correlation</code> — so every R² is directly comparable (the OLS benchmarks also report R²_adj, used to choose K). All accept <code>agg=</code> / <code>seasons=</code> for a seasonal split and <code>n_boot=</code> for a block-bootstrap CI on their scalar results (see <a href="bootstrap.html">Bootstrap uncertainty</a>).</p>
+
+<h2 id="the-models">The models</h2>
+<div class="tab"><table>
+<tr><th>Method</th><th>Model</th></tr>
+<tr><td><code>benchmark_convolution(var='P')</code></td><td>Benchmark A: free OLS lag kernel on raw P → Q (unit hydrograph).</td></tr>
+<tr><td><code>benchmark_convolution(var='SPI')</code></td><td>Benchmark B: free OLS lag kernel on SPI1 → SQI1.</td></tr>
+<tr><td><code>Dspi_free()</code></td><td>Free OLS weights on the scales SPI_1..SPI_K → SQI1 (no lag).</td></tr>
+<tr><td><code>benchmark_nash()</code></td><td>Benchmark C: two-parameter Gamma kernel (shape n, scale τ) on SPI1 → SQI1.</td></tr>
+<tr><td><code>benchmark_ihacres()</code></td><td>Two linear reservoirs (fast/slow, mixed by α) — IHACRES routing.</td></tr>
+<tr><td><code>analyze_convolution_irf()</code></td><td>The five SIDI weighting shapes used as fixed lag kernels on SPI1 (or raw P).</td></tr>
+</table></div>
+
+<h2 id="one-figure-per-benchmark">One figure per benchmark</h2>
+<p class="nuovo">With <code>prec</code> and <code>streamflow</code> built as in <a href="calibration.html#analyze-correlation">SIDI calibration</a> (baseline 1961–2000).</p>
+<h3 id="benchmark-a">Benchmark A</h3>
+<pre><code>prec.benchmark_convolution(streamflow, var='P', plot=True)</code></pre>
+<!--fig:bench_conv_p--><figure class="fig"><img src="img/bench_conv_p.png" alt="" loading="lazy"><figcaption><code>prec.benchmark_convolution(streamflow, var='P', plot=True)</code>.</figcaption></figure><!--/fig:bench_conv_p-->
+<h3 id="benchmark-b">Benchmark B</h3>
+<pre><code>prec.benchmark_convolution(streamflow, var='SPI', plot=True)</code></pre>
+<!--fig:bench_conv_spi--><figure class="fig"><img src="img/bench_conv_spi.png" alt="" loading="lazy"><figcaption><code>prec.benchmark_convolution(streamflow, var='SPI', plot=True)</code>.</figcaption></figure><!--/fig:bench_conv_spi-->
+<h3 id="dspi-free">Dspi_free</h3>
+<pre><code>prec.Dspi_free(streamflow, plot=True)</code></pre>
+<!--fig:bench_dspi_free--><figure class="fig"><img src="img/bench_dspi_free.png" alt="" loading="lazy"><figcaption><code>prec.Dspi_free(streamflow, plot=True)</code>.</figcaption></figure><!--/fig:bench_dspi_free-->
+<h3 id="benchmark-c">Benchmark C (Nash)</h3>
+<pre><code>prec.benchmark_nash(streamflow, plot=True)</code></pre>
+<!--fig:bench_nash--><figure class="fig"><img src="img/bench_nash.png" alt="" loading="lazy"><figcaption><code>prec.benchmark_nash(streamflow, plot=True)</code>.</figcaption></figure><!--/fig:bench_nash-->
+<h3 id="ihacres">IHACRES</h3>
+<pre><code>prec.benchmark_ihacres(streamflow, driver_var='SPI', plot=True)</code></pre>
+<!--fig:bench_ihacres--><figure class="fig"><img src="img/bench_ihacres.png" alt="" loading="lazy"><figcaption><code>prec.benchmark_ihacres(streamflow, driver_var='SPI', plot=True)</code>.</figcaption></figure><!--/fig:bench_ihacres-->
+<h3 id="convolution-irf">analyze_convolution_irf</h3>
+<pre><code>prec.analyze_convolution_irf(streamflow, plot=True)</code></pre>
+<!--fig:bench_irf--><figure class="fig"><img src="img/bench_irf.png" alt="" loading="lazy"><figcaption><code>prec.analyze_convolution_irf(streamflow, plot=True)</code>.</figcaption></figure><!--/fig:bench_irf-->
+
+<h2 id="kernel-convention">Kernel convention</h2>
+<p>In every kernel benchmark the first ordinate multiplies the contemporaneous month: ŷ(t) = Σ_{j=1}^{L} h(j)·x(t − j + 1). The fit and its plot use the same convolution.</p>
+<div class="formula">ŷ(t) = Σ<sub>j=1..L</sub> h(j) · x(t − j + 1)</div>
+
+<h2 id="benchmark-c-the-nash-type-kernel">Benchmark C (Nash-type kernel)</h2>
+<p>h(j; n, τ) = j^(n−1) e^(−j/τ) / (τ^n Γ(n)), j = 1..L, normalised to sum to 1. (n, τ) and L are optimised jointly by unconstrained Nelder–Mead, restarted from the 3 × 3 grid n₀, τ₀ ∈ {1, 2, 4}; solutions outside 0 &lt; n ≤ 20 and 0 &lt; τ ≤ 36 months score R² = −1. For n &gt; 1 the kernel is bell-shaped with mode j* = (n − 1)τ, i.e. a delay of j* − 1 months.</p>
+<div class="formula">h(j; n, τ) = j<sup>n−1</sup> e<sup>−j/τ</sup> / (τ<sup>n</sup> Γ(n))</div>
+
+<h2 id="driver-and-target">Driver and target</h2>
+<p><code>benchmark_nash</code> and <code>benchmark_ihacres</code> accept <code>driver_var='SPI'|'P'</code> and <code>target_var='SQI'|'Q'</code>; defaults are SPI1 → SQI1 for Nash and raw P → SQI1 for IHACRES. Plots and labels follow the choice.</p>
+<pre><code>nash = prec.benchmark_nash(streamflow, plot=True)                      # SPI1 -&gt; SQI1
+ihac = prec.benchmark_ihacres(streamflow, driver_var='SPI', plot=True) # SPI1 -&gt; SQI1
+nash['optimal_n'], nash['optimal_k'], nash['optimal_K'], nash['R2']</code></pre>
+<!--fig:benchmarks--><pre class="uscita"><code>0.5648993938572968 7.6736539414572675 20 0.6629219332051091</code></pre><!--/fig:benchmarks-->
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

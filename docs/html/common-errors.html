@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Common errors · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Common Errors and How to Fix Them</h1>
+<p class="sommario">This page lists some typical errors you may encounter when initializing or running <b>Drought-Scan</b>, together with their meaning and suggested solutions.</p>
+
+<h2 id="quick-list">Quick list</h2>
+<div class="tab nuovo"><table>
+<tr><th>Message starts with</th><th>Section</th></tr>
+<tr><td><code>ValueError: Negative distribution detected</code></td><td><a href="#negative-values-with-f-spi">Using f_spi with non-positive data</a></td></tr>
+<tr><td><code>UnboundLocalError: … 'date_column'</code></td><td><a href="#streamflow-file-date-column-not-recognized">Streamflow initialization from CSV/Excel</a></td></tr>
+<tr><td><code>ValueError: Start/End baseline year … not found</code></td><td><a href="#baseline-years-not-in-the-data">Inconsistent baseline years or timestamp gaps</a></td></tr>
+<tr><td>fit does not converge</td><td><a href="#fit-does-not-converge">Too few data points for fitting distributions</a></td></tr>
+<tr><td><code>ValueError: Unknown calculation_method</code></td><td><a href="#unknown-calculation-method">Unknown calculation_method</a></td></tr>
+<tr><td>error from <code>plot_covariates</code>, <code>ds_balance</code>, <code>gap_filling</code>; <code>TypeError</code> on correlation</td><td><a href="#sidi-not-calibrated">Methods that need a calibrated SIDI</a></td></tr>
+<tr><td><code>ValueError: No spatial grid</code></td><td><a href="#no-spatial-grid">Spatial methods without a grid</a></td></tr>
+</table></div>
+
+<h2 id="negative-values-with-f-spi">Using f_spi with non-positive data</h2>
+<p><b>Context</b>: The default <code>calculation_method</code> for all classes is <code>f_kde</code> (non-parametric, since v3.1.0). However, if you explicitly set <code>calculation_method=f_spi</code>, this assumes <b>non-negative values</b> (zero-inflated Gamma: exact zeros are handled as a point mass, negative values are not).</p>
+<p>If your time series contains <b>negative numbers</b>, the object is rejected at construction:</p>
+<pre class="uscita"><code>ValueError: Negative distribution detected (12% of values &lt; 0). f_spi (zero-inflated Gamma) is defined only on positive, right-skewed data. Re-run with calculation_method=f_spei (Pearson III) or calculation_method=f_kde for real-valued variables such as the P-PET balance.</code></pre>
+<p><b>Solution</b>:</p>
+<ul>
+  <li>Check your data: precipitation and discharge values should normally be positive.</li>
+  <li>If your data can be negative (e.g. anomalies, balances), switch to a different calculation method such as: <code>f_spei</code> (Pearson III), <code>f_zscore</code> (Gaussian), <code>f_kde</code> (non-parametric, the default).</li>
+</ul>
+<pre><code>from drought_scan.utils import f_spei
+ds = DS.Precipitation(ts=my_ts, m_cal=my_mcal, shape=my_shape, calculation_method=f_spei)</code></pre>
+
+<h2 id="streamflow-file-date-column-not-recognized">Streamflow initialization from CSV/Excel</h2>
+<p><b>Context</b>: When reading streamflow from CSV/Excel files, sometimes the <b>date column is not parsed correctly</b> due to hidden characters or unsupported formats. You may see:</p>
+<pre class="uscita"><code>UnboundLocalError: cannot access local variable 'date_column' where it is not associated with a value</code></pre>
+<p><b>Solution</b>:</p>
+<ul>
+  <li>Try saving your file in a clean format (e.g. export CSV again, or convert to Excel <code>.xlsx</code>).</li>
+  <li>Ensure that the date column uses one of the <b>supported formats</b>:</li>
+</ul>
+<div class="tab"><table>
+<tr><th>Format</th><th>Example</th></tr>
+<tr><td><code>YYYY-MM-DD</code></td><td>1960-12-31</td></tr>
+<tr><td><code>YYYY/MM/DD</code></td><td>1960/12/31</td></tr>
+<tr><td><code>DD-MM-YYYY</code></td><td>31-12-1960</td></tr>
+<tr><td><code>DD/MM/YYYY</code></td><td>31/12/1960</td></tr>
+<tr><td><code>DD/MM/YY</code></td><td>31/12/60</td></tr>
+<tr><td><code>YYYYMMDD</code></td><td>19601231</td></tr>
+<tr><td><code>DD MMM YYYY</code></td><td>01 Dec 2023</td></tr>
+<tr><td><code>MMM DD, YYYY</code></td><td>Dec 01, 2023</td></tr>
+<tr><td><code>YYYY-DOY</code></td><td>Julian day, 2023-365</td></tr>
+<tr><td><code>YYYY.MM.DD</code></td><td>1960.12.31</td></tr>
+<tr><td><code>DD.MM.YYYY</code></td><td>31.12.1960</td></tr>
+<tr><td><code>YYYY/MM</code></td><td>year+month, 1960/12</td></tr>
+<tr><td><code>HH:MM:SS</code></td><td>time, 23:59:59</td></tr>
+<tr><td>ISO8601</td><td>1960-12-31T23:59:59Z</td></tr>
+</table></div>
+<p><b>Example</b>: if your file has <code>31-12-1960</code>, it will be recognized as <code>DD-MM-YYYY</code>.</p>
+
+<h2 id="baseline-years-not-in-the-data">Inconsistent baseline years or timestamp gaps</h2>
+<p><b>Context</b>: When initializing a class (e.g., <code>Precipitation</code>, <code>Streamflow</code>, <code>Balance</code>), you may encounter:</p>
+<pre class="uscita"><code>ValueError: Start baseline year 1950 not found in `m_cal`.
+ValueError: End baseline year 2030 not found in `m_cal`.</code></pre>
+<p><b>Possible causes</b>: The baseline years you specified are not fully included in your data. The original file contains missing or malformed timestamps (e.g., empty cells or missing months/years), which breaks the alignment between ts and m_cal.</p>
+<p><b>Solution</b>: Double-check that your baseline period falls entirely within the data range. Carefully inspect your input file to ensure that all months/years are present and that there are no missing rows or invalid date entries. If you find gaps, correct the file (e.g., add the missing dates with NaN values or interpolate) before reloading it.</p>
+
+<h2 id="fit-does-not-converge">Too few data points for fitting distributions</h2>
+<p><b>Context</b>: Some methods (e.g., <code>f_spi</code> with a Gamma distribution) require a sufficiently large dataset to fit the probability distribution. If you provide only a very short series (say, 10 years → 10 values per month), the fit of the monthly distribution may fail to converge.</p>
+<p><b>Solution</b>: Use more data whenever possible (ideally several decades of monthly values). If you have a short record and still want to test the system, switch to a simpler method such as <code>f_zscore</code>, which does not require fitting a parametric distribution.</p>
+<pre><code>from drought_scan.utils import f_zscore
+ds = DS.Precipitation(ts=my_ts, m_cal=my_mcal, shape=my_shape, calculation_method=f_zscore)</code></pre>
+<p>Alternatively, the default <code>f_kde</code> (non-parametric) is generally more robust than Gamma on short series, though it still requires a reasonable sample size.</p>
+
+<h2 id="unknown-calculation-method">Unknown calculation_method</h2>
+<p><b>Context</b>: the method passed is not one of the registered standardization methods:</p>
+<pre class="uscita"><code>ValueError: Unknown calculation_method &lt;function my_method ...&gt;: expected one of f_spi (zero-inflated Gamma), f_spei (Pearson III), f_kde (Gaussian KDE), f_zscore (z-score) ...</code></pre>
+<p><b>Solution</b>: use a built-in method (optionally wrapped in <code>functools.partial</code>), or register your own with <code>drought_scan.utils.drought_indices.register_standardization</code> (see <a href="index-families.html#your-own-method">Index families</a>).</p>
+
+<h2 id="sidi-not-calibrated">Methods that need a calibrated SIDI</h2>
+<p><code>plot_covariates</code>, <code>ds_balance</code> and <code>Streamflow.gap_filling</code> read the SIDI calibrated against the streamflow, and raise if the object still carries the default one. Run the correlation analysis and commit it first:</p>
+<pre><code>A = prec.analyze_correlation(streamflow)
+prec.set_optimal_SIDI(A['best_k_per_weight'], A['col_best_weight'], overwrite=True)
+# or, seasonal:
+S = prec.analyze_correlation_seasonal(streamflow, agg='quarter')
+prec.set_optimal_SIDI_seasonal(S, agg='quarter', overwrite=True)</code></pre>
+<p id="typeerror-on-correlation-methods">Only <code>Precipitation</code>, <code>Pet</code> and <code>Balance</code> can be calibrated; <code>Streamflow</code>, <code>Temperature</code> and <code>Teleindex</code> raise a <code>TypeError</code> on the correlation and calibration methods.</p>
+
+<h2 id="no-spatial-grid">Spatial methods without a grid</h2>
+<pre class="uscita"><code>ValueError: No spatial grid for this Precipitation object: the spatial methods need an object built from a gridded NetCDF file (with a shapefile), not from ts/m_cal.</code></pre>
+<p><code>spatial_sidi</code>, <code>spatial_spi</code> and <code>plot_spatial</code> need the gridded data kept at import (<code>Precipitation</code>, <code>Pet</code>, <code>Balance</code>, <code>Temperature</code> built from NetCDF files). A <code>Balance</code> whose P and PET grids have different resolutions cannot be mapped pixel by pixel. Likewise, <code>Streamflow.BFI()</code> needs the daily series and raises if the object was built from monthly <code>ts</code>/<code>m_cal</code> instead of <code>data_path</code>.</p>
+
+<h2 id="general-advice">General advice</h2>
+<ul>
+  <li>Always verify that your <b>baseline years</b> are included in the data (otherwise index computation may fail).</li>
+  <li>Ensure that <code>ts</code> (time series) and <code>m_cal</code> (calendar) arrays have the same length and no gaps in the timestamp.</li>
+  <li>When possible, <b>visualize the raw data</b> (before computing indices) to catch unexpected values.</li>
+  <li>Use the diagnostic tools in <a href="statistics.html">Statistical diagnostics</a> to verify which distribution best fits your data before choosing a <code>calculation_method</code>.</li>
+</ul>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

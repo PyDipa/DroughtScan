@@ -1,0 +1,3 @@
+PET time series shape: (907,)
+SPI-like PET indices: (36, 907)
+SIDI from PET: (907, 5)

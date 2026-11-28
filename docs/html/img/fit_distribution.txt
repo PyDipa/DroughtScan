@@ -1,0 +1,8 @@
+gamma - n=149, err 1.10%, KS(D,max)=0.0412, AD(A²)=0.178
+/Users/arianna/PyProjects/DroughtScan/drought_scan/utils/statistics.py:1034: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+KS statistic: 0.041178182183615464
+AIC: 1486.4215573611068
+Fitted params: {'shape': 1.579037185079241, 'loc': 0, 'scale': np.float64(35.62515396843581), 'shift_applied': False, 'qq': 0.0}
+pearson3 - n=149, err 1.08%, KS(D,max)=0.0422, AD(A²)=0.183
+Gamma AIC: 1486.4  vs  Pearson III AIC: 1488.3

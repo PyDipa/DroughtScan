@@ -1,0 +1,5 @@
+Starting correlation analysis...
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:3199: UserWarning: benchmark_convolution (var='P'): condition number = 1715.8 > 30. Multicollinearity at K=11 — beta coefficients may be unstable.
+  warnings.warn(
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:2620: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bootstrap uncertainty · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Uncertainty on R²(w, K): the block bootstrap</h1>
+<p class="sommario"><code>analyze_correlation</code> / <code>analyze_correlation_seasonal</code> return one R²(w, K) surface. It came from one particular stretch of history; a slightly different but equally believable weather record would have moved the numbers, and maybe changed which K looks best. Pass <code>n_boot &gt; 0</code> and the method rebuilds the whole calculation on many resampled histories, then reports how much the answer moves.</p>
+
+<h2 id="in-one-sentence">In one sentence</h2>
+<p>Many plausible alternative histories are rebuilt by resampling whole consecutive chunks of rainfall-and-streamflow <b>together</b>, the entire method is recomputed on each, the points where resampling glued together moments that were never really adjacent are discarded, and what is reported is not just where the peak falls but how stable that choice is — an interval, not a bare point.</p>
+
+<h2 id="arguments">Arguments</h2>
+<pre><code>A = ds.analyze_correlation(
+    streamflow,
+    n_boot=500,            # 0 (default) -> behaviour and return value unchanged
+    block_length=None,     # L in months; default max(24, 2*K) rounded to whole years
+    ci=(2.5, 97.5),        # band percentiles
+    circular=True,         # wrap blocks around the series end
+    random_state=0,
+)</code></pre>
+<!--fig:bootstrap--><pre class="uscita"><code>  --- bootstrap peak summary (per weighting scheme) ---
+   ew       peak K=7    [6, 11]      peak R2=0.683  [0.598, 0.746]
+   lindw    peak K=11   [9, 19]      peak R2=0.696  [0.618, 0.764]
+   geodw    peak K=16   [11, 34]     peak R2=0.706  [0.629, 0.780]
+   liniw    peak K=5    [4, 6]       peak R2=0.658  [0.574, 0.721]
+   geoiw    peak K=5    [4, 6]       peak R2=0.654  [0.571, 0.718]
+  Note: not distinguishable (overlapping bootstrap CI, same marker in Fig. 3):
+    - liniw, geoiw
+    - lindw, geodw
+  Most economical top-R2 scheme: liniw (K=5 [4, 6], R2=0.658 [0.574, 0.721]) (statistically tied on R2 with: ew, geodw, geoiw, lindw)</code></pre>
+<figure class="fig"><img src="img/bootstrap.png" alt="" loading="lazy"><figcaption>The peak figure of <code>analyze_correlation(streamflow, n_boot=500, ...)</code>.</figcaption></figure><!--/fig:bootstrap-->
+<div class="tab"><table>
+<tr><th>Argument</th><th>Value in the example</th><th>Meaning</th></tr>
+<tr><td><code>n_boot</code></td><td><code>500</code></td><td>0 (default) -&gt; behaviour and return value unchanged</td></tr>
+<tr><td><code>block_length</code></td><td><code>None</code></td><td>L in months; default max(24, 2*K) rounded to whole years (<a href="#1-block-length">Step 1</a>)</td></tr>
+<tr><td><code>ci</code></td><td><code>(2.5, 97.5)</code></td><td>band percentiles</td></tr>
+<tr><td><code>circular</code></td><td><code>True</code></td><td>wrap blocks around the series end</td></tr>
+<tr><td><code>random_state</code></td><td><code>0</code></td><td></td></tr>
+</table></div>
+
+<h3 id="what-it-adds-to-the-result">What it adds to the result</h3>
+<div class="tab"><table>
+<tr><th>Key</th><th>Shape</th><th>Content</th></tr>
+<tr><td><code>A["R2_matrix"]</code></td><td><code>(K, 5)</code></td><td>the point estimate, exactly as before</td></tr>
+<tr><td><code>A["R2_ci"]</code></td><td><code>(2, K, 5)</code></td><td>[lo, hi] percentile band</td></tr>
+<tr><td><code>A["R2_boot"]</code></td><td><code>(B, K, 5)</code></td><td>every replica's surface (for your own stats)</td></tr>
+<tr><td><code>A["boot_meta"]</code></td><td>dict</td><td>block_length, n_blocks, contaminated_fraction (K,), ...</td></tr>
+<tr><td><code>A["summary_raw"]</code></td><td>dict</td><td>the raw per-scheme bootstrap result (peak_by_family, clusters)</td></tr>
+<tr><td><code>A["summary"]</code></td><td></td><td>per-scheme table: peak K / peak R2 (+ CIs), mean age — see <a href="#the-summary-table">below</a></td></tr>
+</table></div>
+<p><code>analyze_correlation_seasonal(..., n_boot=500)</code> builds <b>one</b> replica set on the continuous overlap and slices it per season, so each season's dict gains <code>"R2_boot"</code>, <code>"R2_ci"</code>, <code>"boot_meta"</code> and <code>"summary"</code> (the raw per-scheme bootstrap result for that season), plus a top-level <code>result["summary"]</code> table with one row per (season, weighting scheme).</p>
+<div class="box attenzione"><b>Note</b><p>With <code>n_boot &gt; 0</code> the seasonal result therefore has one key, <code>"summary"</code>, that is <b>not</b> a season (it is a DataFrame). When looping over seasons, iterate over your <code>seasons</code> mapping, or skip non-dict values: <code>for name, v in result.items(): if isinstance(v, dict): ...</code></p></div>
+
+<h2 id="why-a-block-bootstrap">Why a <i>block</i> bootstrap and not the classic one</h2>
+<p>The classic bootstrap resamples <b>one month at a time</b>, as if months were independent. They are not: rainfall and streamflow persist from one month to the next, and SPI/SQI are themselves moving averages that share input months between consecutive points by construction. Month-by-month resampling would break that link and make the data look richer in independent information than it is, giving an artificially narrow uncertainty. The fix is to resample <b>whole blocks of consecutive months</b>.</p>
+
+<h2 id="the-procedure">The procedure</h2>
+<ol class="passi">
+  <li id="1-block-length"><b>Block length <code>L</code></b>
+  <p><code>L</code> must be long enough to contain the system's memory: <code>L</code> = the larger of 24 months (2 years) and 2 × the maximum <code>K</code> tested, then rounded to the nearest whole number of years.</p>
+  <p>Twice <code>K</code>, not <code>K</code>: every join between two blocks produces a small unusable zone <code>K-1</code> months wide (Step 5). With <code>L = K</code> almost the whole block would be that zone; with <code>L = 2K</code> the damaged part stays a limited fraction and the rest is clean.</p>
+  <p><b>Whole-year blocks</b> (multiples of 12 months): SPI and SQI are computed calendar-month by calendar-month (January's fit uses only past Januaries, etc.). A block that cut a year in half would distort the balance of the 12 months in the synthetic series. Whole-year blocks keep every replica on a valid calendar; the library lays the blocks end-to-end under a fresh contiguous calendar so that each synthetic month equals its real month.</p></li>
+  <li><b>The pool of blocks</b>
+  <p>From the real series (N years long) every run of <code>block_years</code> consecutive years is a candidate block: one starting at year 1, one at year 2, and so on — these overlap (the <i>moving block bootstrap</i>). With <code>circular=True</code> the series wraps after its last year, so years near the ends are not systematically under-sampled.</p></li>
+  <li><b>Resample rainfall and streamflow together</b>
+  <p>Blocks are drawn at random, with replacement, until the original length is covered. <b>The same span of years is always drawn for both series</b> — never independently — otherwise the rainfall→streamflow link the analysis exists to measure would be broken and the result would be meaningless.</p></li>
+  <li><b>Rebuild everything from scratch</b>
+  <p>Nothing is reused: on each synthetic series the whole chain is recomputed — SPI at every scale <code>K</code>, then SQI1, then the full R²(w, K) surface. Only this way does the estimated uncertainty reflect how the <i>entire procedure</i> would move.</p></li>
+  <li><b>The seams, and how they are handled</b>
+  <p>At every block join the synthetic series places side by side two moments that were never consecutive in reality (e.g. October of one year followed by March of another). Individual values are fine; the problem is the <b>K-month moving average</b> (SPI_K): near a seam it blends months that were not really adjacent, producing a physically meaningless accumulation.</p>
+  <p>The fix: the months within <code>K-1</code> steps of a seam are <b>discarded (set to NaN)</b> before R² is computed for that scale. The larger <code>K</code>, the more months are dropped near each seam — unavoidable, since a longer window reaches further back.</p></li>
+  <li><b>Repeat</b>
+  <p>Steps 3–5 are repeated <code>n_boot</code> times. A few hundred to a couple of thousand is usual; the library's interactive default is 500. (The diagnostics site build leaves it off by default — it re-runs the full pipeline <code>B</code> times and is slow with <code>f_kde</code> at large <code>K</code>.)</p></li>
+  <li><b>The confidence interval</b>
+  <p>For each (w, K) cell, the <code>ci</code> percentiles (default 2.5 / 97.5) of the <code>n_boot</code> values are the 95% band: <i>"reran under a slightly different but statistically similar history, 95% of the time R² would land in here."</i></p></li>
+  <li><b>Seasons: one bootstrap, sliced afterward</b>
+  <p>Do <b>not</b> bootstrap each season on its own months only: a long-<code>K</code> SPI computed in (say) January reaches back into the previous February–December, so cutting the season out <i>before</i> rebuilding SPI would lose that memory. The procedure is: one bootstrap on the whole continuous series (Steps 1–6), then — only at the end, after SPI/SQI1 are rebuilt — keep the months of the season of interest and compute R² on that subset.</p></li>
+</ol>
+<div class="box attenzione"><b>Practical consequence</b><p>as <code>K</code> grows, fewer valid points remain, so a wider band at high <code>K</code> does <b>not</b> necessarily mean "more physical uncertainty" — it can partly just mean "less data left, for a technical reason". The library prints a table (also in <code>boot_meta["contaminated_fraction"]</code> and <code>boot_meta["eff_n_per_scale"]</code>) of how much was dropped and how much survives at each <code>K</code>. <b>Read that table before interpreting the width of a band.</b></p></div>
+
+<h2 id="the-summary-table">The summary table — one row per weighting scheme</h2>
+<p><code>analyze_correlation_seasonal(..., n_boot&gt;0)</code> builds a table with <b>one row per (season, weighting scheme)</b> at <code>result["summary"]</code> (a pandas DataFrame); the raw per-season bootstrap result is in <code>result[season]["summary"]</code>. <code>analyze_correlation</code> builds the same with <code>season = "whole period"</code>. It is also printed.</p>
+<p>For <b>each</b> of the 5 weighting schemes the bootstrap gives its <b>peak</b>: the highest R² it reaches over all K, the K where that happens, and a 95 % CI for <b>both</b> — the R² CI (percentiles of the per-replica peak R²) and the <b>K CI</b> (percentiles of the per-replica peak K). K is discrete, so the K CI is rounded <b>outward</b> to whole months (floor of the lower bound, ceiling of the upper one): the interval is never narrower than the one estimated, and the same integer bounds are used by the clustering rule, the table, the printout and the figure. Those are the horizontal + vertical arms of the <b>cross</b> in the peak figure.</p>
+<div class="tab"><table>
+<tr><th>column</th><th>plain meaning</th></tr>
+<tr><td><code>season</code></td><td>season name, or <code>"whole period"</code> for <code>analyze_correlation</code>.</td></tr>
+<tr><td><code>family</code></td><td>the weighting scheme (<code>ew</code>, <code>lindw</code>, <code>geodw</code>, <code>liniw</code>, <code>geoiw</code> — <code>WEIGHT_LABELS</code>).</td></tr>
+<tr><td><code>peak_K</code> <code>[peak_K_CI]</code></td><td>the K where this scheme's R²(K) peaks, with its bootstrap CI.</td></tr>
+<tr><td><code>peak_R2</code> <code>[peak_R2_CI]</code></td><td>that peak R², with its bootstrap CI.</td></tr>
+<tr><td><code>mean_age</code></td><td>mean age (months) of the scheme's effective weights at its own <code>peak_K</code> — see <a href="#effective-weights-and-mean-age">below</a>.</td></tr>
+<tr><td><code>not_distinguishable_from</code></td><td>the other schemes sharing this one's marker in Fig. 3 (see <a href="#which-schemes-are-not-distinguishable">below</a>), or <code>"-"</code> when this scheme's peak stands on its own.</td></tr>
+</table></div>
+<p>It is also printed, one block per season:</p>
+<pre class="uscita"><code>  --- bootstrap peak summary (per weighting scheme) — DJF ---
+   ew       peak K=6    [4, 12]      peak R2=0.678  [0.617, 0.796]
+   lindw    peak K=9    [6, 12]      peak R2=0.687  [0.625, 0.806]
+   geodw    peak K=12   [8, 12]      peak R2=0.689  [0.626, 0.808]
+   liniw    peak K=4    [3, 11]      peak R2=0.664  [0.589, 0.773]
+   geoiw    peak K=4    [3, 10]      peak R2=0.662  [0.587, 0.773]
+  Note: not distinguishable (overlapping bootstrap CI, same marker in Fig. 3):
+    - ew, liniw, geoiw
+    - lindw, geodw
+  Most economical top-R2 scheme: geoiw (K=4 [3, 10], R2=0.662 [0.587, 0.773]) (statistically tied on R2 with: ew, geodw, lindw, liniw)</code></pre>
+<p>The per-season dict also has <code>peak_by_family</code> — <code>peak_R2</code>, <code>argmax_K</code>, <code>peak_CI</code> and <code>K_CI</code> for every scheme, if you want them directly.</p>
+
+<h3 id="which-schemes-are-not-distinguishable">Which schemes are not distinguishable</h3>
+<p>Two schemes are directly linked when <b>each one's observed peak K falls inside the other's bootstrap K CI</b> (symmetric, on K) <b>and</b>, within the resulting K group, the same holds for their peak R² CIs. Schemes sharing a marker at their peak in the response-surface figure (Fig. 3, see <a href="#what-the-figures-show">below</a>) belong to the same connected group: each is linked to at least one other member by that mutual inclusion, first on K, then on R². Membership does not imply that every pair within the group satisfies this criterion, nor does it constitute a formal test of equivalence: to compare two schemes, check their CIs directly. The table's <code>not_distinguishable_from</code> column names the other group members.</p>
+<p>Reading it: a scheme with <code>"-"</code> in <code>not_distinguishable_from</code> marks its own response mechanism, at its own timescale and strength. Several schemes sharing a value there form a connected group, not a set of pairwise equivalent schemes: don't read real meaning into which one happens to have the highest point estimate, but check the CIs of a specific pair before treating the two as interchangeable.</p>
+
+<h3 id="the-most-economical-scheme">The "most economical" scheme</h3>
+<p><b>R² only, across the whole record.</b> The <code>not_distinguishable_from</code> groups above are nested: two schemes only land in the same group when they <b>also</b> share a K cluster (rule 1) — so <code>lindw</code> and <code>geodw</code> in the DJF example are each on their own there, even though their R² is statistically the same as everyone else's. The last printed line answers a different, simpler question, using <b>R² alone</b> (rule 2), applied globally across all five schemes regardless of K: starting from the scheme with the single highest peak R², every other scheme whose peak R² is statistically tied with it (mutual CI inclusion, chained transitively) joins the same group — even schemes at a clearly different K, which rule 1 would have kept apart. Because the rule is chained, a member may be tied to the best only through another member. Within that group, the scheme with the <b>smallest peak K</b> is printed as the "most economical": the shortest memory in the group. In the example, <code>geoiw</code> (K=4) is printed even though <code>geodw</code> (K=12) has the nominally higher point estimate — their R² CIs overlap, so the shorter-memory scheme is the more defensible pick.</p>
+
+<h3 id="effective-weights-and-mean-age">Effective weights and mean age</h3>
+<p>D(SPI) aggregates nested windows, so a calendar month at lag j (0 = current month) enters every SPI_k with k ≥ j + 1, and its effective weight is the sum of the scale-weights of all those terms:</p>
+<div class="formula">W_eff(j) = Σ<sub>k&gt;j</sub> w<sub>k</sub> = 1 − Σ<sub>k≤j</sub> w<sub>k</sub></div>
+<p>W_eff is non-increasing in j for <b>every</b> scheme — the response is attenuating, never delayed; schemes differ only in how steeply it declines. W_eff counts the membership of a month in the nested windows and does not include the per-scale standardization of SPI_k, which would change the steepness but not the monotonicity. The <b>mean age</b> is the barycentre of W_eff, Σ_j j·W_eff(j) / Σ_j W_eff(j): unlike K it is comparable across schemes (an increasing scheme peaking at short K can keep less memory than a decreasing scheme peaking at long K). It is printed by <code>analyze_correlation[_seasonal]</code>, reported in the <code>summary</code> table and drawn by <code>effective_weights_at_optimum</code> (the last figure). <code>effective_month_weights(K)</code> draws W_eff for the five schemes at the same K.</p>
+
+<h2 id="what-the-figures-show">What the figures show (with n_boot&gt;0)</h2>
+<p><code>analyze_correlation</code> draws, in this order: the scan plot at the best configuration; the SIDI-vs-SQI1 scatter; the R²(K) curves, one per scheme, each with its per-cell percentile band; <b>the peak figure</b>; the effective weights at each scheme's optimal K. <code>analyze_correlation_seasonal</code> draws the per-season scatter, the peak figure (one panel per season) and the effective weights (one panel per season); it has no separate R²(K)-curve figure.</p>
+<p>The <b>peak figure</b> shows the R²(K) curves plus a <b>cross</b> at each scheme's peak (horizontal arm = the peak-K CI, vertical arm = the peak-R² CI), drawn with a <b>marker symbol</b> — schemes that are not distinguishable (see above) share the same symbol, so the plot reads at a glance which schemes describe one response mechanism and which stand apart — and a shaded box per scale cluster.</p>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>
