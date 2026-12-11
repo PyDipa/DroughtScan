@@ -237,9 +237,12 @@ def s_pet():
 
 
 def s_balance():
-    spei = DS.Balance(prec_path=prec_path, pet_path=pet_path, shape_path=shape_path,
-                      start_baseline_year=1961, end_baseline_year=2000, basin_name='Po',
-                      verbose=False)
+    import warnings
+    with warnings.catch_warnings(), redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        spei = DS.Balance(prec_path=prec_path, pet_path=pet_path, shape_path=shape_path,
+                          start_baseline_year=1961, end_baseline_year=2000, basin_name='Po',
+                          verbose=False)
     print("length of spei timeseries (P–PET):", spei.ts.shape)
     print("shape of the SPEI-like indices (1–K months):", spei.spi_like_set.shape)
     print(f"time-span: {spei.m_cal}")

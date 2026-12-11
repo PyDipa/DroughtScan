@@ -100,6 +100,15 @@ spei = DS.Balance(
 print("length of spei timeseries (P–PET):", spei.ts.shape)
 print("shape of the SPEI-like indices (1–K months):", spei.spi_like_set.shape)
 print(f"time-span: {spei.m_cal}")</code></pre>
+<!--fig:balance--><pre class="uscita"><code>length of spei timeseries (P–PET): (840,)
+shape of the SPEI-like indices (1–K months): (36, 840)
+time-span: [[   1 1950]
+ [   2 1950]
+ [   3 1950]
+ ...
+ [  10 2019]
+ [  11 2019]
+ ...</code></pre><!--/fig:balance-->
 <p>This setup is particularly useful in climate change studies, where increasing PET may exacerbate drought even under stable precipitation.</p>
 
 <h2 id="temperature">Temperature class</h2>
