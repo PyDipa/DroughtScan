@@ -1390,3 +1390,33 @@ def test_recalculate_cdn_from_series_start(capsys):
 
     obj.recalculate_CDN()
     assert np.allclose(obj.CDN, default)
+
+
+def test_balance_falls_back_to_basin_series_when_grids_differ(monkeypatch):
+    """P and PET on grids of different resolution: no spatial P - PET, but the
+    Balance is still built from the two basin-aggregated series, with a warning."""
+    import warnings
+    import drought_scan.core as core
+    n = 240
+    m_cal = np.column_stack([np.tile(np.arange(1, 13), n // 12),
+                             np.repeat(np.arange(1981, 1981 + n // 12), 12)])
+    rng = np.random.default_rng(0)
+    p_ts, e_ts = rng.gamma(2.0, 40.0, n), rng.gamma(4.0, 10.0, n)
+
+    def fake_import(path, possible_names=None, shape=None, verbose=True, rolling=False):
+        if path == "P.nc":   # 0.1 deg grid
+            lat, lon = np.arange(44, 46, 0.1), np.arange(8, 12, 0.1)
+            return p_ts, m_cal, np.ones((n, lat.size, lon.size)), lat, lon, None
+        lat, lon = np.arange(44, 46, 0.25), np.arange(8, 12, 0.25)   # 0.25 deg grid
+        return e_ts, m_cal, np.ones((n, lat.size, lon.size)), lat, lon, None
+
+    monkeypatch.setattr(core, "import_netcdf_for_cumulative_variable", fake_import)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        bal = core.Balance(1981, 2000, "test", prec_path="P.nc", pet_path="E.nc",
+                           shape_path="tests/data/bacino_pontelagoscuro.shp", verbose=False)
+    assert any("different spatial resolutions" in str(x.message) for x in w)
+    assert bal.prec_grid is None and bal.pet_grid is None
+    np.testing.assert_allclose(bal.ts, p_ts - e_ts)
+    with pytest.raises(ValueError, match="No spatial grid"):
+        bal._spatial_grid()

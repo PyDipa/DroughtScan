@@ -4076,15 +4076,16 @@ class BaseDroughtAnalysis:
 
         Raises ValueError if the object holds no grid: built from ``ts``/``m_cal``
         rather than a NetCDF file, a Teleindex/Streamflow, or a Balance whose P
-        and PET grids could not be aligned (different resolutions).
+        and PET grids could not be aligned (different resolution or reference
+        system).
         """
         if isinstance(self, Balance):
             P, E = getattr(self, 'prec_grid', None), getattr(self, 'pet_grid', None)
             if P is None or E is None:
                 raise ValueError(
                     "No spatial grid for this Balance object: it was built from ts/m_cal, "
-                    "or its P and PET grids have different resolutions and could not be "
-                    "aligned pixel by pixel (see the warning issued at import).")
+                    "or its P and PET grids (different resolution or reference system) "
+                    "could not be aligned pixel by pixel (see the warning issued at import).")
             return P - E
         for attr in ('Pgrid', 'PETgrid', 'Tgrid'):
             grid = getattr(self, attr, None)
@@ -6540,6 +6541,22 @@ class Balance(BaseDroughtAnalysis):
         ts = prec_ts[p_id] - pet_ts[pet_id]
 
 
+        # When the two grids cannot be matched pixel by pixel (different
+        # resolution, different reference system, no common cells), the spatial
+        # P - PET is not computable. The basin series do not need it: `ts` is the
+        # difference of the two basin-aggregated series, each computed on its own
+        # grid. So fall back to that, with no spatial grid, and say so.
+        def _no_grid(reason):
+            import warnings
+            msg = (f"{reason} The spatial P - PET cannot be computed: the Balance is "
+                   "built from the two basin-aggregated series (P and PET, each "
+                   "averaged over the basin on its own grid). Spatial methods "
+                   "(spatial_sidi, spatial_spi, plot_spatial) are not available "
+                   "for this object.")
+            warnings.warn(msg, UserWarning, stacklevel=3)
+            print("WARNING: " + msg)
+            return None, None, m_cal, ts, None, None, day1
+
         # -----------------------------
         # convert coordinates to 1D arrays
         # -----------------------------
@@ -6561,24 +6578,21 @@ class Balance(BaseDroughtAnalysis):
         Lon_et = _to_1d_lon(Lon_et)
 
         if Lat_p.ndim != 1 or Lon_p.ndim != 1 or Lat_et.ndim != 1 or Lon_et.ndim != 1:
-            import warnings
-            warnings.warn("Lat/Lon arrays could not be reduced to 1D — spatial grid (Pgrid) disabled.")
-            Pgrid = None
+            return _no_grid("P and PET coordinates could not be reduced to 1-D lat/lon vectors.")
 
         # -----------------------------
         # check same resolution
         # -----------------------------
         tol = 1e-8
-        if Pgrid is not None:
-            dlat_p = np.median(np.abs(np.diff(Lat_p)))
-            dlon_p = np.median(np.abs(np.diff(Lon_p)))
-            dlat_et = np.median(np.abs(np.diff(Lat_et)))
-            dlon_et = np.median(np.abs(np.diff(Lon_et)))
+        dlat_p = np.median(np.abs(np.diff(Lat_p)))
+        dlon_p = np.median(np.abs(np.diff(Lon_p)))
+        dlat_et = np.median(np.abs(np.diff(Lat_et)))
+        dlon_et = np.median(np.abs(np.diff(Lon_et)))
 
-            if not (np.isclose(dlat_p, dlat_et, atol=tol) and np.isclose(dlon_p, dlon_et, atol=tol)):
-                import warnings
-                warnings.warn("P and ET grids have different spatial resolutions — spatial grid (Pgrid) disabled.")
-                Pgrid = None
+        if not (np.isclose(dlat_p, dlat_et, atol=tol) and np.isclose(dlon_p, dlon_et, atol=tol)):
+            return _no_grid(
+                f"P and PET grids have different spatial resolutions "
+                f"(P {dlat_p:.4g} x {dlon_p:.4g}, PET {dlat_et:.4g} x {dlon_et:.4g}).")
 
         # -----------------------------
         # define common spatial extent
@@ -6589,7 +6603,8 @@ class Balance(BaseDroughtAnalysis):
         lon_max = min(np.max(Lon_p), np.max(Lon_et))
 
         if (lat_min >= lat_max) or (lon_min >= lon_max):
-            raise ValueError("No common spatial extent found between precipitation and PET grids.")
+            return _no_grid("P and PET grids share no spatial extent "
+                            "(different reference systems?).")
 
         # -----------------------------
         # select coordinates inside common extent
@@ -6601,13 +6616,12 @@ class Balance(BaseDroughtAnalysis):
         lon_idx_et = np.where((Lon_et >= lon_min - tol) & (Lon_et <= lon_max + tol))[0]
 
         if lat_idx_p.size == 0 or lon_idx_p.size == 0 or lat_idx_et.size == 0 or lon_idx_et.size == 0:
-            raise ValueError("Common extent found, but no valid grid cells were selected.")
+            return _no_grid("P and PET grids have no common grid cells.")
 
         # -----------------------------
         # crop the 3D grids
         # -----------------------------
-        if Pgrid is not None:
-            Pgrid = Pgrid[:, lat_idx_p[0]:lat_idx_p[-1] + 1, lon_idx_p[0]:lon_idx_p[-1] + 1]
+        Pgrid = Pgrid[:, lat_idx_p[0]:lat_idx_p[-1] + 1, lon_idx_p[0]:lon_idx_p[-1] + 1]
         ETgrid = ETgrid[:, lat_idx_et[0]:lat_idx_et[-1] + 1, lon_idx_et[0]:lon_idx_et[-1] + 1]
 
         Lat_common_p = Lat_p[lat_idx_p[0]:lat_idx_p[-1] + 1]
@@ -6620,13 +6634,12 @@ class Balance(BaseDroughtAnalysis):
         # final consistency check
         # -----------------------------
         if len(Lat_common_p) != len(Lat_common_et) or len(Lon_common_p) != len(Lon_common_et):
-            raise ValueError("After cropping, P and ET grids still have inconsistent dimensions.")
+            return _no_grid("P and PET grids have inconsistent dimensions on their common extent.")
 
-        if not np.allclose(Lat_common_p, Lat_common_et, atol=tol):
-            raise ValueError("Latitude coordinates do not match after cropping.")
-
-        if not np.allclose(Lon_common_p, Lon_common_et, atol=tol):
-            raise ValueError("Longitude coordinates do not match after cropping.")
+        if not (np.allclose(Lat_common_p, Lat_common_et, atol=tol)
+                and np.allclose(Lon_common_p, Lon_common_et, atol=tol)):
+            return _no_grid("P and PET grid coordinates do not match (shifted grids or "
+                            "different reference systems).")
 
         Lat_common = Lat_common_p
         Lon_common = Lon_common_p
