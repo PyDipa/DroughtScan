@@ -2,6 +2,9 @@
 [![PyPI version](https://img.shields.io/pypi/v/droughtscan.svg)](https://pypi.org/project/droughtscan/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17318415.svg)](https://doi.org/10.5281/zenodo.17318415)
+[![Documentation](https://img.shields.io/badge/docs-online%20guide-blue.svg)](https://pydipa.github.io/DroughtScan/html/index.html)
+
+📖 **Documentation:** the full interactive guide is online at **[pydipa.github.io/DroughtScan](https://pydipa.github.io/DroughtScan/)**.
 
 ## Overview
 **Drought Scan** is a Python library implementing a multi-temporal and basin-scale approach for drought analysis. It is designed to provide advanced tools for evaluating drought severity and trends at the river basin scale by integrating meteorological and hydrological data.
@@ -22,7 +25,7 @@ and is continuously developed within the activities of Drought Central ([Drought
 - Statistical diagnostics for distribution selection and goodness-of-fit evaluation.
 - Visualization tools for drought monitoring, deficit quantification, and seasonal analysis.
 
-For examples and usage notes see:
+For examples and usage notes see the [online guide](https://pydipa.github.io/DroughtScan/html/index.html), or the Markdown guides:
 - [User Guide](https://github.com/PyDipa/DroughtScan/blob/main/docs/user_guide.md) — How to initialize and use DroughtScan objects.
 - [Visualization Guide](https://github.com/PyDipa/DroughtScan/blob/main/docs/visualization_guide.md) — Plotting methods and customization.
 - [Spatial Guide](https://github.com/PyDipa/DroughtScan/blob/main/docs/spatial_guide.md) — Gridded SPI-like/D(SPI) maps and their native-unit reverse.
