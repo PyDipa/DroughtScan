@@ -46,19 +46,20 @@ ds = DS.Precipitation(
 <p>The core visualization is provided by <code>plot_scan</code>, which shows:</p>
 <ul>
   <li>Heatmap of SPI (scales 1–K).</li>
-  <li>SIDI series (weighted multi-scale index).</li>
+  <li>D(SPI) series (weighted multi-scale index).</li>
   <li>CDN (Cumulative Deviation from Normal).</li>
 </ul>
+<div class="box nota"><b>Which CDN is drawn</b><p><code>plot_scan</code> draws <code>ds.CDN</code> as it is on the object: from the baseline start by default, or from the series start after <code>ds.recalculate_CDN(from_series_start=True)</code>. Call <code>ds.recalculate_CDN()</code> to go back to the default. See <a href="deficit.html#cdn-start">Where the CDN starts</a>.</p></div>
 <pre><code># Default visualization
 ds.plot_scan()</code></pre>
 <h3 id="customization-options">Customization options</h3>
 <div class="tab"><table>
 <tr><th>Call</th><th>Effect</th></tr>
 <tr><td><code>ds.plot_scan(optimal_k=10)</code></td><td>Highlight an optimal integration timescale</td></tr>
-<tr><td><code>ds.plot_scan(weight_index=4)</code></td><td>Use geometrically increasing weights for SIDI (default column: <a href="calibration.html#which-column-is-read-by-default">which column is read by default</a>)</td></tr>
+<tr><td><code>ds.plot_scan(weight_index=4)</code></td><td>Use geometrically increasing weights for D(SPI) (default column: <a href="calibration.html#which-column-is-read-by-default">which column is read by default</a>)</td></tr>
 <tr><td><code>ds.plot_scan(year_ext=(2000,2010))</code></td><td>Zoom in on a specific period</td></tr>
-<tr><td><code>ds.plot_scan(plot_order='HSC')</code></td><td>set the order of the subplots: H &gt; heatmap; S = SIDI ==(D(SPI)); C=CDN</td></tr>
-<tr><td><code>ds.plot_scan(split_plot=True)</code></td><td>plot Heatmap, SIDI and CDN in single plots</td></tr>
+<tr><td><code>ds.plot_scan(plot_order='HSC')</code></td><td>set the order of the subplots: H &gt; heatmap; S = D(SPI); C=CDN</td></tr>
+<tr><td><code>ds.plot_scan(split_plot=True)</code></td><td>plot Heatmap, D(SPI) and CDN in single plots</td></tr>
 <tr><td><code>ds.plot_scan(saveplot=True)</code></td><td>Automatically save the figure in working directory</td></tr>
 </table></div>
 <p>Figures can also be saved manually:</p>
@@ -80,7 +81,7 @@ ds.plot_trends(windows=[36], show_spi=True)  # overlay the SPI series at that sc
 fig, axs = plt.subplots(2, 1, figsize=(8, 6))
 ds.plot_trends(windows=[36], ax=axs[0])
 ds.plot_trends(windows=[60], ax=axs[1])</code></pre>
-<div class="box nota"><b>Note</b><p><code>plot_trends</code> draws the CDN plus the deficit/surplus bars for the requested windows; it does not accept a custom variable. <code>find_trends(windows=...)</code> returns the same numbers programmatically — the figure calls it, so the two cannot disagree. See <a href="deficit.html#find-trends">Trends and deficit</a>.</p></div>
+<div class="box nota"><b>Note</b><p><code>plot_trends</code> draws the CDN plus the deficit/surplus bars for the requested windows. <code>find_trends(windows=...)</code> returns the same numbers programmatically — the figure calls it, so the two cannot disagree. See <a href="deficit.html#find-trends">Trends and deficit</a>.</p></div>
 
 <h3 id="cumulative-deficit-surplus">Cumulative deficit/surplus in physical units</h3>
 <p>Two complementary methods quantify the cumulative water deficit/surplus over a moving window, both expressed in native units (mm for <code>Precipitation</code>, total m³ for <code>Streamflow</code>) relative to the SPI=0 reference (which equals <code>normal_values()</code>). Note the difference with <code>find_trends</code>/<code>plot_trends</code>, which express the Streamflow volume as mm-equivalent:</p>
@@ -90,19 +91,19 @@ ds.plot_trends(windows=[60], ax=axs[1])</code></pre>
 deficit = ds.deficit_from_spi(window=36)
 
 # Direct observation-based water balance: sum of monthly (obs - normal) anomalies.
-volume = ds.volume_anomaly_rolling(window=36)</code></pre>
-<p><code>deficit_from_spi</code> reflects the <b>statistical rarity</b> of the accumulated anomaly and is symmetric in SPI space (though, once converted back to physical units via the non-linear calibration — Gamma, Pearson III or KDE — it remains physically asymmetric — e.g. precipitation is bounded below by zero). <code>volume_anomaly_rolling</code> is the <b>direct physical water balance</b> and serves as a sanity check and complementary metric. The two correlate strongly but diverge at extremes.</p>
+volume = ds.observed_anomaly(window=36)</code></pre>
+<p><code>deficit_from_spi</code> reflects the <b>statistical rarity</b> of the accumulated anomaly and is symmetric in SPI space (though, once converted back to physical units via the non-linear calibration — Gamma, Pearson III or KDE — it remains physically asymmetric — e.g. precipitation is bounded below by zero). <code>observed_anomaly</code> is the <b>direct physical water balance</b> and serves as a sanity check and complementary metric. The two correlate strongly but diverge at extremes.</p>
 <pre><code># Example: deficit at the peak of a window
 import numpy as np
 d = ds.deficit_from_spi(window=36)
 idx = np.nanargmin(d)
-print(f"Peak deficit over 36 months: {d[idx]:.3e} "
+print(f"Peak deficit over 36 months: {d[idx]:.2f} "
       f"({'m^3' if hasattr(ds, 'BFI') else 'mm'}) at {ds.m_cal[idx]}")</code></pre>
-<!--fig:peak_deficit--><pre class="uscita"><code>Peak deficit over 36 months: -7.785e+02 (mm) at [   4 2007]</code></pre><!--/fig:peak_deficit-->
+<!--fig:peak_deficit--><pre class="uscita"><code>Peak deficit over 36 months: -778.51 (mm) at [   4 2007]</code></pre><!--/fig:peak_deficit-->
 
 <h2 id="monthly-profile">Monthly profiles of input data</h2>
 <p>Visualize the intra-annual cycle of the input variable through monthly profiles (by default the object's own series: precipitation for a Precipitation object, PET for a Pet object, etc.). The method shows a central reference line and the interquartile range (IQR) for each month over the baseline years. The name of the variable must be specified by the user.</p>
-<div class="box nota"><b>Which central line</b><p>When plotting the DSO's own series (<code>var=None</code>, the default), the central line is <code>normal_values()</code>'s per-month "normal" — the exact inverse of the SPI-like index at 0 (via <code>spi_to_native</code>), the same SPI=0 reference <code>deficit_from_spi</code> and <code>volume_anomaly_rolling</code> use — <b>not</b> the raw arithmetic mean. This matters for skewed and/or zero-inflated variables (typical for precipitation), where the mean and the SPI=0 "normal" (closer to the median) can differ noticeably. When plotting an arbitrary <code>var</code> instead (e.g. <code>ds.spi_like_set[0]</code> below), there is no associated fit to invert, so the central line falls back to the plain baseline arithmetic mean. The IQR/10-90 percentile bands are always the plain empirical baseline percentiles in both cases.</p></div>
+<div class="box nota"><b>Which central line</b><p>When plotting the DSO's own series (<code>var=None</code>, the default), the central line is <code>normal_values()</code>'s per-month "normal" — the exact inverse of the SPI-like index at 0 (via <code>spi_to_native</code>), the same SPI=0 reference <code>deficit_from_spi</code> and <code>observed_anomaly</code> use — <b>not</b> the raw arithmetic mean. This matters for skewed and/or zero-inflated variables (typical for precipitation), where the mean and the SPI=0 "normal" (closer to the median) can differ noticeably. When plotting an arbitrary <code>var</code> instead (e.g. <code>ds.spi_like_set[0]</code> below), there is no associated fit to invert, so the central line falls back to the plain baseline arithmetic mean. The IQR/10-90 percentile bands are always the plain empirical baseline percentiles in both cases.</p></div>
 <pre><code>ds.plot_monthly_profile(var_name='P')
 ds.plot_monthly_profile(var_name='P', highlight_years=[2017, 2018])</code></pre>
 <div class="tab"><table>
@@ -155,10 +156,10 @@ import cartopy.crs as ccrs
 fig, axs = plt.subplots(1, 2, figsize=(14, 6),
                          subplot_kw={'projection': ccrs.PlateCarree()})
 ds.plot_boundary(ax=axs[0])</code></pre>
-<!--fig:boundary--><figure class="fig"><img src="img/boundary.png" alt="" loading="lazy"><figcaption><code>ax = ds.plot_boundary(figsize=(14, 5), buffer_deg=0.3, facecolor='lightblue', edgecolor='navy', linewidth=2)</code>, then <code>ax.set_extent([1.5, 17.5, 43.6, 46.9], crs=ccrs.PlateCarree())</code> to widen the frame.</figcaption></figure><!--/fig:boundary-->
+<!--fig:boundary--><figure class="fig"><img src="img/boundary.png" alt="" loading="lazy"><figcaption><code>ax = ds.plot_boundary(figsize=(10, 6), buffer_deg=0.3, facecolor='lightblue', edgecolor='navy', linewidth=2)</code>, then <code>ax.set_extent([6.5, 12.5, 43.8, 46.8], crs=ccrs.PlateCarree())</code> to frame the basin (longitude 6.5–12.5°E).</figcaption></figure><!--/fig:boundary-->
 
 <h2 id="sidi-and-streamflow-plot-covariates">Precipitation–Streamflow covariates: plot_covariates</h2>
-<p>After calibrating the SIDI with <code>analyze_correlation[_seasonal]</code> and <code>set_optimal_SIDI[_seasonal]</code> (see <a href="calibration.html#the-calibration-states">SIDI calibration</a>), the method <code>plot_covariates</code> shows the calibrated SIDI and SQI1 time series side by side. It prints which calibration (global or seasonal) the SIDI carries; the column is chosen with <code>weight_index</code> (default: see <a href="calibration.html#which-column-is-read-by-default">which column is read by default</a> — the committed one after a global calibration, <code>0</code> after a seasonal one).</p>
+<p>After calibrating the D(SPI) with <code>analyze_correlation[_seasonal]</code> and <code>set_optimal_SIDI[_seasonal]</code> (see <a href="calibration.html#the-calibration-states">D(SPI) calibration</a>), the method <code>plot_covariates</code> shows the calibrated D(SPI) and SQI1 time series side by side. It prints which calibration (global or seasonal) the D(SPI) carries; the column is chosen with <code>weight_index</code> (default: see <a href="calibration.html#which-column-is-read-by-default">which column is read by default</a> — the committed one after a global calibration, <code>0</code> after a seasonal one).</p>
 <pre><code># Requires: ds.set_optimal_SIDI(...) or ds.set_optimal_SIDI_seasonal(...), overwrite=True
 ds.plot_covariates(streamflow)
 ds.plot_covariates(streamflow, weight_index=2)       # a specific scheme
@@ -184,7 +185,7 @@ Po_basin_heatmap_SPI.csv
 Po_basin_m_cal_SPI.csv
 Po_basin_meta_SPI.json
 Po_basin_sidi_SPI.csv</code></pre><!--/fig:export-->
-<p>Without <code>weight_index</code> the exported SIDI column follows the same default as the plots (see <a href="calibration.html#which-column-is-read-by-default">which column is read by default</a>).</p>
+<p>Without <code>weight_index</code> the exported D(SPI) column follows the same default as the plots (see <a href="calibration.html#which-column-is-read-by-default">which column is read by default</a>).</p>
 <p>This creates CSV files for <code>m_cal</code>, <code>CDN</code>, <code>spi_like_set</code>, <code>SIDI</code>, and a JSON metadata file.</p>
 
 <h2 id="do-it-yourself">Quick inspection / DIY plotting</h2>
@@ -217,19 +218,8 @@ plt.tight_layout()</code></pre>
 <!--fig:diy_heatmap--><figure class="fig"><img src="img/diy_heatmap.png" alt="" loading="lazy"><figcaption>The SPI 1–K heatmap of the example.</figcaption></figure><!--/fig:diy_heatmap-->
 
 <h2 id="spatial-visualization">Spatial visualization</h2>
-<p>For spatially distributed maps of the SIDI, the SPI-like index and its native-unit reverse at every grid point within the basin (Precipitation, Pet, Balance and Temperature objects built from NetCDF files), see the <a href="spatial.html">Spatial Guide</a>.</p>
+<p>For spatially distributed maps of the D(SPI), the SPI-like index and its native-unit reverse at every grid point within the basin (Precipitation, Pet, Balance and Temperature objects built from NetCDF files), see the <a href="spatial.html">Spatial Guide</a>.</p>
 
-<h2 id="obsolete-severe-events-old">Identify severe drought events (obsolete)</h2>
-<div class="box attenzione"><b>Obsolete</b><p><code>severe_events_old</code> is kept only to reproduce the first publication of the method (Di Paola et al., 2025). It has known defects (listed in its docstring: polynomial <code>c2r_index</code> inverse instead of the exact one, and wrong durations/sign with a threshold other than −1, e.g. on <code>Pet</code>/<code>Temperature</code>). Do not use it for new analyses; a replacement is pending.</p></div>
-<p>Use the threshold to detect events:</p>
-<pre><code>print("Default threshold:", ds.threshold)
-ds.threshold = -1.5  # Custom threshold
-
-tstartid, tendid, duration, deficit = ds.severe_events_old()
-print("Severe events started at:", ds.m_cal[tstartid])
-
-# Show multiple events
-ds.severe_events_old(max_events=10, labels=True)</code></pre>
 </main>
 <aside class="toc"></aside>
 </div>

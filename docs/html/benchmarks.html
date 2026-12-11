@@ -11,7 +11,8 @@
 <nav class="wiki" aria-label="Guide"></nav>
 <main>
 <h1>Benchmarks for D(SPI)</h1>
-<p class="sommario">These methods (Precipitation, Pet, Balance) fit simpler or alternative models of SQI1 from the same driver, to measure what D(SPI) adds. All of them report <b>R² as the squared Pearson correlation</b> — the same definition used by <code>analyze_correlation</code> — so every R² is directly comparable (the OLS benchmarks also report R²_adj, used to choose K). All accept <code>agg=</code> / <code>seasons=</code> for a seasonal split and <code>n_boot=</code> for a block-bootstrap CI on their scalar results (see <a href="bootstrap.html">Bootstrap uncertainty</a>).</p>
+<p class="sommario"><span class="nuovo">D(SPI) explains streamflow (SQI1) with a single standardized index built from the driver alone. To judge how good that is, it has to be compared with other ways of predicting SQI1 from the same driver: statistical models with free weights (a lag kernel fitted by OLS on raw P or on SPI1, or free weights on the scales SPI_1..SPI_K) and classic rainfall–runoff routing schemes (Nash cascade, IHACRES). The methods on this page fit these alternative models and serve as <b>benchmarks</b>: if D(SPI) reaches a comparable or higher R² with fewer assumptions, its calibration is meaningful; if a benchmark does clearly better, part of the streamflow signal is not captured by D(SPI). They are available for Precipitation, Pet and Balance.</span></p>
+<p>All of them report <b>R² as the squared Pearson correlation</b> — the same definition used by <code>analyze_correlation</code> — so every R² is directly comparable (the OLS benchmarks also report R²_adj, used to choose K). All accept <code>agg=</code> / <code>seasons=</code> for a seasonal split and <code>n_boot=</code> for a block-bootstrap CI on their scalar results (see <a href="bootstrap.html">Bootstrap uncertainty</a>).</p>
 
 <h2 id="the-models">The models</h2>
 <div class="tab"><table>
@@ -21,11 +22,10 @@
 <tr><td><code>Dspi_free()</code></td><td>Free OLS weights on the scales SPI_1..SPI_K → SQI1 (no lag).</td></tr>
 <tr><td><code>benchmark_nash()</code></td><td>Benchmark C: two-parameter Gamma kernel (shape n, scale τ) on SPI1 → SQI1.</td></tr>
 <tr><td><code>benchmark_ihacres()</code></td><td>Two linear reservoirs (fast/slow, mixed by α) — IHACRES routing.</td></tr>
-<tr><td><code>analyze_convolution_irf()</code></td><td>The five SIDI weighting shapes used as fixed lag kernels on SPI1 (or raw P).</td></tr>
 </table></div>
 
 <h2 id="one-figure-per-benchmark">One figure per benchmark</h2>
-<p class="nuovo">With <code>prec</code> and <code>streamflow</code> built as in <a href="calibration.html#analyze-correlation">SIDI calibration</a> (baseline 1961–2000).</p>
+<p class="nuovo">With <code>prec</code> and <code>streamflow</code> built as in <a href="calibration.html#analyze-correlation">D(SPI) calibration</a> (baseline 1961–2000).</p>
 <h3 id="benchmark-a">Benchmark A</h3>
 <pre><code>prec.benchmark_convolution(streamflow, var='P', plot=True)</code></pre>
 <!--fig:bench_conv_p--><figure class="fig"><img src="img/bench_conv_p.png" alt="" loading="lazy"><figcaption><code>prec.benchmark_convolution(streamflow, var='P', plot=True)</code>.</figcaption></figure><!--/fig:bench_conv_p-->
@@ -41,15 +41,12 @@
 <h3 id="ihacres">IHACRES</h3>
 <pre><code>prec.benchmark_ihacres(streamflow, driver_var='SPI', plot=True)</code></pre>
 <!--fig:bench_ihacres--><figure class="fig"><img src="img/bench_ihacres.png" alt="" loading="lazy"><figcaption><code>prec.benchmark_ihacres(streamflow, driver_var='SPI', plot=True)</code>.</figcaption></figure><!--/fig:bench_ihacres-->
-<h3 id="convolution-irf">analyze_convolution_irf</h3>
-<pre><code>prec.analyze_convolution_irf(streamflow, plot=True)</code></pre>
-<!--fig:bench_irf--><figure class="fig"><img src="img/bench_irf.png" alt="" loading="lazy"><figcaption><code>prec.analyze_convolution_irf(streamflow, plot=True)</code>.</figcaption></figure><!--/fig:bench_irf-->
 
 <h2 id="kernel-convention">Kernel convention</h2>
-<p>In every kernel benchmark the first ordinate multiplies the contemporaneous month: ŷ(t) = Σ_{j=1}^{L} h(j)·x(t − j + 1). The fit and its plot use the same convolution.</p>
+<p><span class="nuovo">In every kernel benchmark the <b>first weight falls on the same month as the streamflow, not on the month before</b>: h(1) weights the driver of month t itself (lag 0), h(2) the month before, and so on. Every kernel therefore includes the rainfall of the current month, and a kernel peaking at j* means a delay of j* − 1 months.</span> The fit and its plot use the same convolution.</p>
 <div class="formula">ŷ(t) = Σ<sub>j=1..L</sub> h(j) · x(t − j + 1)</div>
 
-<h2 id="benchmark-c-the-nash-type-kernel">Benchmark C (Nash-type kernel)</h2>
+<h2 id="benchmark-c-the-nash-type-kernel">Benchmark C (Nash): kernel shape and how (n, τ, L) are fitted</h2>
 <p>h(j; n, τ) = j^(n−1) e^(−j/τ) / (τ^n Γ(n)), j = 1..L, normalised to sum to 1. (n, τ) and L are optimised jointly by unconstrained Nelder–Mead, restarted from the 3 × 3 grid n₀, τ₀ ∈ {1, 2, 4}; solutions outside 0 &lt; n ≤ 20 and 0 &lt; τ ≤ 36 months score R² = −1. For n &gt; 1 the kernel is bell-shaped with mode j* = (n − 1)τ, i.e. a delay of j* − 1 months.</p>
 <div class="formula">h(j; n, τ) = j<sup>n−1</sup> e<sup>−j/τ</sup> / (τ<sup>n</sup> Γ(n))</div>
 

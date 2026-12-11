@@ -3,18 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bootstrap uncertainty · DroughtScan guide</title>
+<title>D(SPI) Calibration | Block bootstrap · DroughtScan guide</title>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <div class="layout">
 <nav class="wiki" aria-label="Guide"></nav>
 <main>
-<h1>Uncertainty on R²(w, K): the block bootstrap</h1>
-<p class="sommario"><code>analyze_correlation</code> / <code>analyze_correlation_seasonal</code> return one R²(w, K) surface. It came from one particular stretch of history; a slightly different but equally believable weather record would have moved the numbers, and maybe changed which K looks best. Pass <code>n_boot &gt; 0</code> and the method rebuilds the whole calculation on many resampled histories, then reports how much the answer moves.</p>
-
-<h2 id="in-one-sentence">In one sentence</h2>
-<p>Many plausible alternative histories are rebuilt by resampling whole consecutive chunks of rainfall-and-streamflow <b>together</b>, the entire method is recomputed on each, the points where resampling glued together moments that were never really adjacent are discarded, and what is reported is not just where the peak falls but how stable that choice is — an interval, not a bare point.</p>
+<h1>D(SPI) Calibration | Uncertainty on R²(w, K): the block bootstrap</h1>
+<p class="sommario"><code>analyze_correlation</code> / <code>analyze_correlation_seasonal</code> return one R²(w, K) surface. It came from one particular stretch of history; a slightly different but equally believable weather record would have moved the numbers, and maybe changed which K looks best. Pass <code>n_boot &gt; 0</code> and the method rebuilds the whole calculation on many resampled histories, then reports how much the answer moves. Many plausible alternative histories are rebuilt by resampling whole consecutive chunks of rainfall-and-streamflow <b>together</b>, the entire method is recomputed on each, the points where resampling glued together moments that were never really adjacent are discarded, and what is reported is not just where the peak falls but how stable that choice is — an interval, not a bare point.</p>
 
 <h2 id="arguments">Arguments</h2>
 <pre><code>A = ds.analyze_correlation(
@@ -36,6 +33,7 @@
     - lindw, geodw
   Most economical top-R2 scheme: liniw (K=5 [4, 6], R2=0.658 [0.574, 0.721]) (statistically tied on R2 with: ew, geodw, geoiw, lindw)</code></pre>
 <figure class="fig"><img src="img/bootstrap.png" alt="" loading="lazy"><figcaption>The peak figure of <code>analyze_correlation(streamflow, n_boot=500, ...)</code>.</figcaption></figure><!--/fig:bootstrap-->
+<p>The <b>peak figure</b> shows the R²(K) curves plus a <b>cross</b> at each scheme's peak (horizontal arm = the peak-K CI, vertical arm = the peak-R² CI), drawn with a <b>marker symbol</b> — schemes that are not distinguishable (see <a href="#which-schemes-are-not-distinguishable">below</a>) share the same symbol, so the plot reads at a glance which schemes describe one response mechanism and which stand apart — and a shaded box per scale cluster.</p>
 <div class="tab"><table>
 <tr><th>Argument</th><th>Value in the example</th><th>Meaning</th></tr>
 <tr><td><code>n_boot</code></td><td><code>500</code></td><td>0 (default) -&gt; behaviour and return value unchanged</td></tr>
@@ -56,7 +54,6 @@
 <tr><td><code>A["summary"]</code></td><td></td><td>per-scheme table: peak K / peak R2 (+ CIs), mean age — see <a href="#the-summary-table">below</a></td></tr>
 </table></div>
 <p><code>analyze_correlation_seasonal(..., n_boot=500)</code> builds <b>one</b> replica set on the continuous overlap and slices it per season, so each season's dict gains <code>"R2_boot"</code>, <code>"R2_ci"</code>, <code>"boot_meta"</code> and <code>"summary"</code> (the raw per-scheme bootstrap result for that season), plus a top-level <code>result["summary"]</code> table with one row per (season, weighting scheme).</p>
-<div class="box attenzione"><b>Note</b><p>With <code>n_boot &gt; 0</code> the seasonal result therefore has one key, <code>"summary"</code>, that is <b>not</b> a season (it is a DataFrame). When looping over seasons, iterate over your <code>seasons</code> mapping, or skip non-dict values: <code>for name, v in result.items(): if isinstance(v, dict): ...</code></p></div>
 
 <h2 id="why-a-block-bootstrap">Why a <i>block</i> bootstrap and not the classic one</h2>
 <p>The classic bootstrap resamples <b>one month at a time</b>, as if months were independent. They are not: rainfall and streamflow persist from one month to the next, and SPI/SQI are themselves moving averages that share input months between consecutive points by construction. Month-by-month resampling would break that link and make the data look richer in independent information than it is, giving an artificially narrow uncertainty. The fix is to resample <b>whole blocks of consecutive months</b>.</p>
@@ -64,25 +61,33 @@
 <h2 id="the-procedure">The procedure</h2>
 <ol class="passi">
   <li id="1-block-length"><b>Block length <code>L</code></b>
-  <p><code>L</code> must be long enough to contain the system's memory: <code>L</code> = the larger of 24 months (2 years) and 2 × the maximum <code>K</code> tested, then rounded to the nearest whole number of years.</p>
-  <p>Twice <code>K</code>, not <code>K</code>: every join between two blocks produces a small unusable zone <code>K-1</code> months wide (Step 5). With <code>L = K</code> almost the whole block would be that zone; with <code>L = 2K</code> the damaged part stays a limited fraction and the rest is clean.</p>
-  <p><b>Whole-year blocks</b> (multiples of 12 months): SPI and SQI are computed calendar-month by calendar-month (January's fit uses only past Januaries, etc.). A block that cut a year in half would distort the balance of the 12 months in the synthetic series. Whole-year blocks keep every replica on a valid calendar; the library lays the blocks end-to-end under a fresh contiguous calendar so that each synthetic month equals its real month.</p></li>
+  <p>The block length <code>L</code> must be sufficiently long to accommodate the memory introduced by the largest accumulation window <code>K</code> tested. The initial length is set to the larger of 24 months (2 years) and 2 × <code>K</code>, then rounded to the nearest whole number of years, with a minimum of 2 years and a maximum equal to the length of the common observation period.</p>
+  <p><b>Why 2K rather than K?</b> When two blocks are joined, the first <code>K−1</code> months of the new block are affected by the artificial transition: their accumulated values include observations from the preceding block, which did not originally precede them. These months cannot be treated as valid realizations of the original temporal structure. If <code>L</code> were close to <code>K</code>, nearly the entire block would be affected. Choosing <code>L</code> around 2K limits the proportion of affected months while retaining a substantial portion of each block with an intact temporal structure.</p>
+  <p><b>Rounding to whole years.</b> The initial length is rounded to the nearest multiple of 12 months (e.g., 30 months become 24, while 42 months become 48). Because rounding is to the nearest year rather than always upward, the final <code>L</code> may occasionally be shorter than 2K. For example, with <code>K = 15</code>, the initial length of 30 months is rounded to 24 months. With the default <code>K = 36</code>, <code>L</code> is exactly 72 months (6 years), so no adjustment is needed.</p>
+  <p><b>Why calendar-aligned blocks?</b> SPI and SQI are standardized separately for each calendar month (e.g., January values are fitted against the January distribution). To preserve this seasonal structure, the common observation period is first aligned to complete calendar years, from January through December. Blocks are then constructed from sequences of these complete years, so each block starts in January and ends in December. When the blocks are concatenated under a new continuous calendar, every observation retains its original calendar-month identity. This prevents artificial shifts in seasonality and preserves the correct correspondence between observations and their calendar-month reference distributions.</p></li>
   <li><b>The pool of blocks</b>
-  <p>From the real series (N years long) every run of <code>block_years</code> consecutive years is a candidate block: one starting at year 1, one at year 2, and so on — these overlap (the <i>moving block bootstrap</i>). With <code>circular=True</code> the series wraps after its last year, so years near the ends are not systematically under-sampled.</p></li>
+  <p>Candidate blocks are constructed from the original series using a moving window of <code>block_years</code> consecutive years. The window advances one year at a time, producing overlapping blocks: the first contains years 1 to <code>block_years</code>, the second years 2 to <code>block_years + 1</code>, and so on. This is the <i>moving block bootstrap</i> approach.</p>
+  <p>When <code>circular=True</code>, the series is treated as circular: blocks extending beyond the final year continue from the beginning of the series. This allows every year to appear in the same number of candidate blocks, preventing years near the beginning and end from being underrepresented.</p></li>
   <li><b>Resample rainfall and streamflow together</b>
-  <p>Blocks are drawn at random, with replacement, until the original length is covered. <b>The same span of years is always drawn for both series</b> — never independently — otherwise the rainfall→streamflow link the analysis exists to measure would be broken and the result would be meaningless.</p></li>
+  <p>Blocks are randomly sampled with replacement until the original series length is reached. The same blocks, in the same order, are used for both rainfall and streamflow, preserving their temporal correspondence and the rainfall–streamflow relationship within each block. Sampling the two series independently would disrupt this relationship and invalidate the subsequent correlation analysis.</p></li>
   <li><b>Rebuild everything from scratch</b>
   <p>Nothing is reused: on each synthetic series the whole chain is recomputed — SPI at every scale <code>K</code>, then SQI1, then the full R²(w, K) surface. Only this way does the estimated uncertainty reflect how the <i>entire procedure</i> would move.</p></li>
   <li><b>The seams, and how they are handled</b>
-  <p>At every block join the synthetic series places side by side two moments that were never consecutive in reality (e.g. October of one year followed by March of another). Individual values are fine; the problem is the <b>K-month moving average</b> (SPI_K): near a seam it blends months that were not really adjacent, producing a physically meaningless accumulation.</p>
-  <p>The fix: the months within <code>K-1</code> steps of a seam are <b>discarded (set to NaN)</b> before R² is computed for that scale. The larger <code>K</code>, the more months are dropped near each seam — unavoidable, since a longer window reaches further back.</p></li>
+  <p>When two blocks are joined, December of one year is followed by January of another year that was not originally consecutive. Although the calendar sequence is preserved, the temporal continuity of the original observations is broken.</p>
+  <p>This affects SPI at accumulation scale <code>K</code>: for the first <code>K−1</code> months after each join, the accumulation window includes observations from two blocks that were not originally adjacent, potentially producing artificial precipitation accumulations.</p>
+  <p>To avoid this problem, these <code>K−1</code> months are excluded (set to NaN) before computing R² at that scale. The larger <code>K</code> is, the more months must be excluded, because longer accumulation windows extend further across block boundaries.</p></li>
   <li><b>Repeat</b>
-  <p>Steps 3–5 are repeated <code>n_boot</code> times. A few hundred to a couple of thousand is usual; the library's interactive default is 500. (The diagnostics site build leaves it off by default — it re-runs the full pipeline <code>B</code> times and is slow with <code>f_kde</code> at large <code>K</code>.)</p></li>
+  <p>Steps 3–5 are repeated <code>n_boot</code> times, generating independent bootstrap replicates of the paired rainfall and streamflow series. For each replicate, the entire analysis is recomputed, producing a new R²(w, K) surface.</p>
+  <p>The interactive default is <code>n_boot = 500</code>. Bootstrap analysis is disabled by default in the diagnostics site build because repeating the full computation can be time-consuming, particularly when using <code>f_kde</code> at large accumulation scales.</p></li>
   <li><b>The confidence interval</b>
   <p>For each (w, K) cell, the <code>ci</code> percentiles (default 2.5 / 97.5) of the <code>n_boot</code> values are the 95% band: <i>"reran under a slightly different but statistically similar history, 95% of the time R² would land in here."</i></p></li>
   <li><b>Seasons: one bootstrap, sliced afterward</b>
-  <p>Do <b>not</b> bootstrap each season on its own months only: a long-<code>K</code> SPI computed in (say) January reaches back into the previous February–December, so cutting the season out <i>before</i> rebuilding SPI would lose that memory. The procedure is: one bootstrap on the whole continuous series (Steps 1–6), then — only at the end, after SPI/SQI1 are rebuilt — keep the months of the season of interest and compute R² on that subset.</p></li>
+  <p>Seasonal analysis uses the same bootstrap procedure applied to the full continuous rainfall and streamflow series. Resampling only the months belonging to a given season would disrupt the temporal information required to calculate SPI at longer accumulation scales.</p>
+  <p>For example, SPI computed for January at scale <code>K = 12</code> depends on precipitation accumulated over the preceding 11 months as well as January itself. Restricting the series to January before computing SPI would therefore remove most of the required accumulation window.</p>
+  <p>Instead, the full series is resampled first, and SPI at all tested scales and SQI1 are recomputed on each synthetic series. Only then are the months belonging to the season of interest selected, and R²(w, K) is calculated using that subset.</p>
+  <p>This preserves the accumulation history required by SPI while allowing the rainfall–streamflow relationship to be evaluated separately for each season.</p></li>
 </ol>
+<div class="box nota"><b>Note</b><p>In seasonal analysis, resampling and index computation are performed on the full continuous series, while correlations are calculated separately for each season.</p></div>
 <div class="box attenzione"><b>Practical consequence</b><p>as <code>K</code> grows, fewer valid points remain, so a wider band at high <code>K</code> does <b>not</b> necessarily mean "more physical uncertainty" — it can partly just mean "less data left, for a technical reason". The library prints a table (also in <code>boot_meta["contaminated_fraction"]</code> and <code>boot_meta["eff_n_per_scale"]</code>) of how much was dropped and how much survives at each <code>K</code>. <b>Read that table before interpreting the width of a band.</b></p></div>
 
 <h2 id="the-summary-table">The summary table — one row per weighting scheme</h2>
@@ -97,7 +102,23 @@
 <tr><td><code>mean_age</code></td><td>mean age (months) of the scheme's effective weights at its own <code>peak_K</code> — see <a href="#effective-weights-and-mean-age">below</a>.</td></tr>
 <tr><td><code>not_distinguishable_from</code></td><td>the other schemes sharing this one's marker in Fig. 3 (see <a href="#which-schemes-are-not-distinguishable">below</a>), or <code>"-"</code> when this scheme's peak stands on its own.</td></tr>
 </table></div>
-<p>It is also printed, one block per season:</p>
+<p>It is also printed, one block per season. The full code:</p>
+<pre><code>import drought_scan as DS
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+prec_path  = 'tests/data/LAPrec1871.v1.1.nc'
+river_path = 'tests/data/ARPAE_Q_month.csv'
+
+ds = DS.Precipitation(prec_path=prec_path, shape_path=shape_path,
+                      start_baseline_year=1961, end_baseline_year=2000, basin_name='Po')
+streamflow = DS.Streamflow(data_path=river_path, shape_path=shape_path,
+                           start_baseline_year=1961, end_baseline_year=2000, basin_name='Po')
+
+# seasonal calibration with the block bootstrap: the summary below is printed by the call
+S = ds.analyze_correlation_seasonal(streamflow, agg='quarter',
+                                    n_boot=500, ci=(2.5, 97.5), circular=True, random_state=0)
+
+# the same summary as a table (one row per season and weighting scheme)
+print(S["summary"])</code></pre>
 <pre class="uscita"><code>  --- bootstrap peak summary (per weighting scheme) — DJF ---
    ew       peak K=6    [4, 12]      peak R2=0.678  [0.617, 0.796]
    lindw    peak K=9    [6, 12]      peak R2=0.687  [0.625, 0.806]
@@ -111,20 +132,16 @@
 <p>The per-season dict also has <code>peak_by_family</code> — <code>peak_R2</code>, <code>argmax_K</code>, <code>peak_CI</code> and <code>K_CI</code> for every scheme, if you want them directly.</p>
 
 <h3 id="which-schemes-are-not-distinguishable">Which schemes are not distinguishable</h3>
-<p>Two schemes are directly linked when <b>each one's observed peak K falls inside the other's bootstrap K CI</b> (symmetric, on K) <b>and</b>, within the resulting K group, the same holds for their peak R² CIs. Schemes sharing a marker at their peak in the response-surface figure (Fig. 3, see <a href="#what-the-figures-show">below</a>) belong to the same connected group: each is linked to at least one other member by that mutual inclusion, first on K, then on R². Membership does not imply that every pair within the group satisfies this criterion, nor does it constitute a formal test of equivalence: to compare two schemes, check their CIs directly. The table's <code>not_distinguishable_from</code> column names the other group members.</p>
+<div class="box attenzione"><b>Same group ≠ every pair indistinguishable</b><p>Groups are built by chaining links (transitivity): A linked to B and B linked to C puts A, B and C in the same group even if A and C are not linked. Groups can therefore be quite heterogeneous.</p></div>
+<p>Two schemes are directly linked when <b>each one's observed peak K falls inside the other's bootstrap K CI</b> (symmetric, on K) <b>and</b>, within the resulting K group, the same holds for their peak R² CIs. Schemes sharing a marker at their peak in the response-surface figure (Fig. 3, see the figure under <a href="#arguments">Arguments</a>) belong to the same connected group: each is linked to at least one other member by that mutual inclusion, first on K, then on R². <b>Membership in the same group does not mean that every pair within the group is indistinguishable according to the adopted criterion</b>, nor does it constitute a formal test of equivalence: to compare two schemes, check their CIs directly. The table's <code>not_distinguishable_from</code> column names the other group members.</p>
 <p>Reading it: a scheme with <code>"-"</code> in <code>not_distinguishable_from</code> marks its own response mechanism, at its own timescale and strength. Several schemes sharing a value there form a connected group, not a set of pairwise equivalent schemes: don't read real meaning into which one happens to have the highest point estimate, but check the CIs of a specific pair before treating the two as interchangeable.</p>
 
-<h3 id="the-most-economical-scheme">The "most economical" scheme</h3>
-<p><b>R² only, across the whole record.</b> The <code>not_distinguishable_from</code> groups above are nested: two schemes only land in the same group when they <b>also</b> share a K cluster (rule 1) — so <code>lindw</code> and <code>geodw</code> in the DJF example are each on their own there, even though their R² is statistically the same as everyone else's. The last printed line answers a different, simpler question, using <b>R² alone</b> (rule 2), applied globally across all five schemes regardless of K: starting from the scheme with the single highest peak R², every other scheme whose peak R² is statistically tied with it (mutual CI inclusion, chained transitively) joins the same group — even schemes at a clearly different K, which rule 1 would have kept apart. Because the rule is chained, a member may be tied to the best only through another member. Within that group, the scheme with the <b>smallest peak K</b> is printed as the "most economical": the shortest memory in the group. In the example, <code>geoiw</code> (K=4) is printed even though <code>geodw</code> (K=12) has the nominally higher point estimate — their R² CIs overlap, so the shorter-memory scheme is the more defensible pick.</p>
+<h3 id="the-most-economical-scheme">The "most economical" scheme: shortest memory at comparable R²</h3>
+<p><b>R² only, across the whole record.</b> The <code>not_distinguishable_from</code> groups above are nested: two schemes only land in the same group when they <b>also</b> share a K cluster (rule 1) — so <code>lindw</code> and <code>geodw</code> in the DJF example are each on their own there, even though their peak R² values satisfy the mutual confidence-interval inclusion criterion with everyone else's. The last printed line answers a different, simpler question, using <b>R² alone</b> (rule 2), applied globally across all five schemes regardless of K: starting from the scheme with the single highest peak R², every other scheme whose peak R² satisfies the mutual confidence-interval inclusion criterion with it (chained transitively) joins the same group — even schemes at a clearly different K, which rule 1 would have kept apart. Because the rule is chained, a member may be linked to the best only through another member, and the group can be very heterogeneous. Within that group, the scheme with the <b>smallest peak K</b> is printed as the "most economical": the shortest memory in the group. In the example, <code>geoiw</code> (K=4) is printed even though <code>geodw</code> (K=12) has the nominally higher point estimate — their R² CIs satisfy the inclusion criterion. Under this selection rule, the shorter-memory scheme is preferred. Mutual inclusion in the confidence intervals is an operational rule to identify compatible results, not a demonstration that two schemes are statistically equivalent.</p>
 
 <h3 id="effective-weights-and-mean-age">Effective weights and mean age</h3>
-<p>D(SPI) aggregates nested windows, so a calendar month at lag j (0 = current month) enters every SPI_k with k ≥ j + 1, and its effective weight is the sum of the scale-weights of all those terms:</p>
-<div class="formula">W_eff(j) = Σ<sub>k&gt;j</sub> w<sub>k</sub> = 1 − Σ<sub>k≤j</sub> w<sub>k</sub></div>
-<p>W_eff is non-increasing in j for <b>every</b> scheme — the response is attenuating, never delayed; schemes differ only in how steeply it declines. W_eff counts the membership of a month in the nested windows and does not include the per-scale standardization of SPI_k, which would change the steepness but not the monotonicity. The <b>mean age</b> is the barycentre of W_eff, Σ_j j·W_eff(j) / Σ_j W_eff(j): unlike K it is comparable across schemes (an increasing scheme peaking at short K can keep less memory than a decreasing scheme peaking at long K). It is printed by <code>analyze_correlation[_seasonal]</code>, reported in the <code>summary</code> table and drawn by <code>effective_weights_at_optimum</code> (the last figure). <code>effective_month_weights(K)</code> draws W_eff for the five schemes at the same K.</p>
+<p>Although the weighting schemes assign different weights to the accumulation scales, their nested structure always gives greater or equal effective weight to more recent months (see <a href="parameters.html#weight-index">Key parameters → weight_index</a> and Di Paola et al., 2026). The mean age summarizes the resulting temporal distribution of weights, providing a measure of effective memory that is comparable across schemes and accumulation windows. Specifically, the mean age, expressed in months, represents the weighted average lag of past precipitation contributions: smaller values indicate that the weight is concentrated on more recent months, whereas larger values indicate a greater contribution from more distant months.</p>
 
-<h2 id="what-the-figures-show">What the figures show (with n_boot&gt;0)</h2>
-<p><code>analyze_correlation</code> draws, in this order: the scan plot at the best configuration; the SIDI-vs-SQI1 scatter; the R²(K) curves, one per scheme, each with its per-cell percentile band; <b>the peak figure</b>; the effective weights at each scheme's optimal K. <code>analyze_correlation_seasonal</code> draws the per-season scatter, the peak figure (one panel per season) and the effective weights (one panel per season); it has no separate R²(K)-curve figure.</p>
-<p>The <b>peak figure</b> shows the R²(K) curves plus a <b>cross</b> at each scheme's peak (horizontal arm = the peak-K CI, vertical arm = the peak-R² CI), drawn with a <b>marker symbol</b> — schemes that are not distinguishable (see above) share the same symbol, so the plot reads at a glance which schemes describe one response mechanism and which stand apart — and a shaded box per scale cluster.</p>
 </main>
 <aside class="toc"></aside>
 </div>

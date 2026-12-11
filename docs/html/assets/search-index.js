@@ -8,9 +8,15 @@ const PAGES = [
   "heads": [
    [
     2,
+    "What “SPI-like” means",
+    "spi-like",
+    ""
+   ],
+   [
+    2,
     "Key Features",
     "key-features",
-    ""
+    "SIDI"
    ],
    [
     2,
@@ -22,12 +28,6 @@ const PAGES = [
     2,
     "Where to start",
     "where-to-start",
-    ""
-   ],
-   [
-    2,
-    "How to use this guide",
-    "how-to-use-this-guide",
     ""
    ]
   ]
@@ -67,6 +67,12 @@ const PAGES = [
     "Next steps",
     "next-steps",
     ""
+   ],
+   [
+    2,
+    "Minimal examples",
+    "minimal-examples",
+    "ds.plot_scan"
    ]
   ]
  },
@@ -80,37 +86,25 @@ const PAGES = [
     2,
     "Core Capabilities",
     "core-capabilities",
-    "f_kde f_spei f_spi f_zscore m_cal native_to_spi register_standardization spi_to_native"
+    "f_kde f_spei f_spi f_zscore m_cal native_to_spi plot_trends spi_to_native"
    ],
    [
     2,
     "Drought indices",
     "drought-indices",
-    ""
+    "SIDI"
    ],
    [
     2,
-    "Available Classes",
+    "Available classes, one for each index",
     "available-classes",
-    "Balance BaseDroughtAnalysis CDN Pet Precipitation SIDI Streamflow Teleindex Temperature m_cal spi_like_set ts"
+    "Balance BaseDroughtAnalysis Pet Precipitation Streamflow Teleindex Temperature"
    ],
    [
     2,
     "Core Attributes",
     "what-the-object-holds",
     "CDN K PETgrid Pet Pgrid SIDI Temperature Tgrid area_kmq basin_name calibration_mode index_name m_cal pet_grid prec_grid shape spi_like_set threshold ts weight_index"
-   ],
-   [
-    2,
-    "The five weighting schemes",
-    "the-five-weighting-schemes",
-    "WEIGHT_LABELS ew geodw geoiw lindw liniw weight_index"
-   ],
-   [
-    2,
-    "Back to physical units",
-    "back-to-physical-units",
-    "deficit_from_spi native_to_spi normal_values spi_to_native volume_anomaly_rolling"
    ]
   ]
  },
@@ -124,7 +118,13 @@ const PAGES = [
     2,
     "All the arguments",
     "all-the-arguments",
-    "K Pet Temperature basin_name calculation_method end_baseline_year f_kde index_name rolling start_baseline_year threshold verbose weight_index"
+    "K Pet Teleindex Temperature basin_name calculation_method data_path end_baseline_year f_kde index_name m_cal prec_path rolling start_baseline_year threshold ts verbose weight_index"
+   ],
+   [
+    2,
+    "Baseline",
+    "baseline",
+    "end_baseline_year start_baseline_year"
    ],
    [
     2,
@@ -140,27 +140,15 @@ const PAGES = [
    ],
    [
     2,
+    "rolling: monthly values up to the last day of the data",
+    "rolling",
+    "rolling"
+   ],
+   [
+    2,
     "weight_index",
     "weight-index",
-    "ds_balance optimal_weight_index"
-   ],
-   [
-    2,
-    "Baseline",
-    "baseline",
-    "end_baseline_year start_baseline_year"
-   ],
-   [
-    2,
-    "Defaults",
-    "defaults",
-    "ds.plot_scan ds.severe_events_old plot_scan"
-   ],
-   [
-    2,
-    "Choosing K and threshold by intent",
-    "choosing-by-intent",
-    "threshold"
+    "ds.SIDI ds_balance effective_month_weights optimal_weight_index plot_weight_families set_optimal_SIDI set_optimal_SIDI_seasonal weight_index"
    ]
   ]
  },
@@ -198,7 +186,7 @@ const PAGES = [
     2,
     "Your own method",
     "your-own-method",
-    "drought_scan.utils.drought_indices native_to_spi spi_to_native"
+    "drought_scan.utils.drought_indices f_custom f_zscore native_to_spi spi_to_native"
    ]
   ]
  },
@@ -230,7 +218,7 @@ const PAGES = [
     2,
     "Streamflow (SQI)",
     "streamflow",
-    ""
+    "SIDI"
    ],
    [
     2,
@@ -266,6 +254,12 @@ const PAGES = [
   "heads": [
    [
     2,
+    "Where the CDN starts: recalculate_CDN",
+    "cdn-start",
+    "Streamflow.gap_filling ds.CDN ds.cdn_from_series_start ds.recalculate_CDN plot_scan recalculate_CDN"
+   ],
+   [
+    2,
     "Detecting trends: find_trends",
     "find-trends",
     "W ds.K ds.ts find_trends plot_trends spi_to_native"
@@ -274,13 +268,19 @@ const PAGES = [
     3,
     "Which window",
     "which-window",
-    "TypeError W plot_trends utils.statistics._rolling_phase_test"
+    "W find_trends plot_trends"
    ],
    [
     2,
     "Plot trends",
     "the-figure-plot-trends",
     "plot_trends"
+   ],
+   [
+    2,
+    "Back to physical units",
+    "back-to-physical-units",
+    "deficit_from_spi native_to_spi normal_values observed_anomaly spi_to_native"
    ],
    [
     2,
@@ -292,13 +292,13 @@ const PAGES = [
     3,
     "Which one should I use?",
     "which-one-to-use",
-    "deficit_from_spi volume_anomaly_rolling"
+    "deficit_from_spi observed_anomaly"
    ],
    [
     2,
     "Equivalent precipitation for a target SPI",
     "from-index-to-physical-units",
-    "ds.c2r_index f_kde f_spei f_spi f_zscore native_to_spi normal_values np.polyval severe_events_old spi_to_native"
+    "f_kde f_spei f_spi f_zscore native_to_spi normal_values spi_to_native"
    ]
   ]
  },
@@ -310,15 +310,9 @@ const PAGES = [
   "heads": [
    [
     2,
-    "Reproducibility tips",
-    "the-workflow",
-    "analyze_correlation"
-   ],
-   [
-    2,
-    "analyze_correlation",
+    "How to find the optimal D(SPI) configuration: analyze_correlation",
     "analyze-correlation",
-    "analyze_correlation"
+    "analyze_correlation ew geodw geoiw lindw liniw weight_index"
    ],
    [
     3,
@@ -330,11 +324,11 @@ const PAGES = [
     2,
     "Seasonal correlation analysis",
     "seasonal-calibration",
-    "DJF Dec FMAM JJA JJAS Jan MAM ONDG R2_matrix SON agg analyze_correlation_seasonal autwin best_k best_k_per_weight col_best_weight max_correlation sample_number seasonal_corr spatial_sidi springsum"
+    "DJF Dec FMAM JJA JJAS Jan MAM ONDG R2_matrix SON agg analyze_correlation_seasonal autwin best_k best_k_per_weight col_best_weight max_correlation sample_number seasonal_corr spatial_sidi springsum weight_index"
    ],
    [
     2,
-    "Understanding SIDI optimization states",
+    "Understanding D(SPI) optimization states",
     "the-calibration-states",
     "analyze_correlation analyze_correlation_seasonal ds.SIDI ds.calibration_mode"
    ],
@@ -342,7 +336,7 @@ const PAGES = [
     3,
     "Global calibration",
     "global-calibration",
-    "ds.SIDI ds.calibration_mode ds.optimal_k ds.optimal_weight_index optimal_weight_index set_optimal_SIDI"
+    "ds.SIDI ds.calibration_mode ds.optimal_k ds.optimal_weight_index set_optimal_SIDI"
    ],
    [
     3,
@@ -378,16 +372,10 @@ const PAGES = [
  },
  {
   "file": "bootstrap.html",
-  "title": "Bootstrap uncertainty",
+  "title": "SIDI Calibration | Bootstrap uncertainty",
   "section": "Analyses",
   "words": "n_boot block bootstrap confidence interval CI summary mean age",
   "heads": [
-   [
-    2,
-    "In one sentence",
-    "in-one-sentence",
-    ""
-   ],
    [
     2,
     "Arguments",
@@ -398,7 +386,7 @@ const PAGES = [
     3,
     "What it adds to the result",
     "what-it-adds-to-the-result",
-    "seasons"
+    ""
    ],
    [
     2,
@@ -410,7 +398,7 @@ const PAGES = [
     2,
     "The procedure",
     "the-procedure",
-    "B K L block_years ci f_kde n_boot"
+    "K L block_years ci f_kde n_boot"
    ],
    [
     2,
@@ -426,7 +414,7 @@ const PAGES = [
    ],
    [
     3,
-    "The \"most economical\" scheme",
+    "The \"most economical\" scheme: shortest memory at comparable R²",
     "the-most-economical-scheme",
     "geodw geoiw lindw not_distinguishable_from"
    ],
@@ -434,13 +422,7 @@ const PAGES = [
     3,
     "Effective weights and mean age",
     "effective-weights-and-mean-age",
-    "effective_weights_at_optimum summary"
-   ],
-   [
-    2,
-    "What the figures show (with n_boot>0)",
-    "what-the-figures-show",
-    "analyze_correlation analyze_correlation_seasonal"
+    ""
    ]
   ]
  },
@@ -454,7 +436,7 @@ const PAGES = [
     2,
     "Which tool for which question",
     "which-tool-for-which-question",
-    "Streamflow.BFI Streamflow.gap_filling Streamflow.plot_annual_ts analyze_correlation_lagged analyze_correlation_seasonal_rolling ds_balance spi_sqi_corr spi_sqi_corr_lagged"
+    "Streamflow.BFI Streamflow.gap_filling Streamflow.plot_annual_ts analyze_correlation analyze_correlation_seasonal ds_balance spi_sqi_corr"
    ],
    [
     2,
@@ -475,24 +457,6 @@ const PAGES = [
     "Balance Pet Precipitation spi_sqi_corr"
    ],
    [
-    3,
-    "With a time lag: spi_sqi_corr_lagged",
-    "with-a-lag-spi-sqi-corr-lagged",
-    "max_lag spi_sqi_corr"
-   ],
-   [
-    2,
-    "Lagged SIDI correlation: analyze_correlation_lagged",
-    "lead-time-analyze-correlation-lagged",
-    "R2_matrix analyze_correlation lag"
-   ],
-   [
-    2,
-    "Rolling SIDI correlation: analyze_correlation_seasonal_rolling",
-    "stability-over-time",
-    "agg min_coverage seasons step window_length"
-   ],
-   [
     2,
     "Streamflow Gap Filling",
     "gap-filling",
@@ -502,7 +466,7 @@ const PAGES = [
     2,
     "Water balance of the basin: ds_balance",
     "water-balance-of-the-basin",
-    "Qa Qn Qo anomaly delivery divergence ds_balance ds_balance_all_schemes k month r rain_deficit_k rain_share season typical_volume year"
+    "Qa Qn Qo anomaly delivery_ratio ds_balance ds_balance_all_schemes expected_anomaly k month r rain_deficit_k residual_sd season unexpected_anomaly unexpected_anomaly_pct weighted_precip_anomaly_as_flow year"
    ],
    [
     2,
@@ -528,7 +492,7 @@ const PAGES = [
     2,
     "The models",
     "the-models",
-    "Dspi_free analyze_convolution_irf benchmark_ihacres benchmark_nash"
+    "Dspi_free benchmark_ihacres benchmark_nash"
    ],
    [
     2,
@@ -567,12 +531,6 @@ const PAGES = [
     ""
    ],
    [
-    3,
-    "analyze_convolution_irf",
-    "convolution-irf",
-    ""
-   ],
-   [
     2,
     "Kernel convention",
     "kernel-convention",
@@ -580,7 +538,7 @@ const PAGES = [
    ],
    [
     2,
-    "Benchmark C (Nash-type kernel)",
+    "Benchmark C (Nash): kernel shape and how (n, τ, L) are fitted",
     "benchmark-c-the-nash-type-kernel",
     ""
    ],
@@ -614,7 +572,7 @@ const PAGES = [
     2,
     "Plot the SPI heatmap and CDN: plot_scan",
     "the-scan-plot-scan",
-    "plot_scan"
+    "ds.CDN ds.recalculate_CDN plot_scan"
    ],
    [
     3,
@@ -632,13 +590,13 @@ const PAGES = [
     3,
     "Cumulative deficit/surplus in physical units",
     "cumulative-deficit-surplus",
-    "Precipitation Streamflow deficit_from_spi find_trends normal_values plot_trends volume_anomaly_rolling"
+    "Precipitation Streamflow deficit_from_spi find_trends normal_values observed_anomaly plot_trends"
    ],
    [
     2,
     "Monthly profiles of input data",
     "monthly-profile",
-    "deficit_from_spi normal_values spi_to_native var volume_anomaly_rolling"
+    "deficit_from_spi normal_values observed_anomaly spi_to_native var"
    ],
    [
     2,
@@ -681,12 +639,6 @@ const PAGES = [
     "Spatial visualization",
     "spatial-visualization",
     ""
-   ],
-   [
-    2,
-    "Identify severe drought events (obsolete)",
-    "obsolete-severe-events-old",
-    "Pet Temperature c2r_index severe_events_old"
    ]
   ]
  },
@@ -712,19 +664,43 @@ const PAGES = [
     2,
     "spatial_sidi",
     "spatial-sidi",
-    "K agg analyze_correlation analyze_correlation_seasonal best_k_per_weight ds.K ds.SIDI ds.m_cal ds.optimal_k ds.seasonal_params ds.spatial_timestamp seasonal_params seasons set_optimal_SIDI_seasonal timestamp"
+    ""
    ],
    [
     3,
-    "Stored attributes",
+    "What does spatial_sidi() compute?",
+    "spatial-sidi-what",
+    "spatial_sidi"
+   ],
+   [
+    3,
+    "How does it use the existing calibration?",
+    "spatial-sidi-calibration",
+    "ds.K ds.optimal_k ds.spatial_sidi"
+   ],
+   [
+    3,
+    "Using a different calibration for the maps",
+    "spatial-sidi-override",
+    "K agg analyze_correlation_seasonal ds.K ds.seasonal_params seasonal_params seasons spatial_sidi"
+   ],
+   [
+    3,
+    "Function arguments",
+    "spatial-sidi-arguments",
+    "K agg analyze_correlation_seasonal ds.m_cal ds.spatial_timestamp seasonal_params seasons timestamp"
+   ],
+   [
+    3,
+    "Examples",
+    "mapping-a-calibrated-sidi",
+    ""
+   ],
+   [
+    3,
+    "Stored results",
     "stored-attributes",
     "ds ds.SIDI_grid ds.spatial_K ds.spatial_timestamp np.nan spatial_sidi"
-   ],
-   [
-    3,
-    "Mapping a calibrated SIDI",
-    "mapping-a-calibrated-sidi",
-    "K agg analyze_correlation_seasonal ds.SIDI ds.optimal_k ds.optimal_weight_index ds.seasonal_params plot_spatial seasonal_params spatial_sidi timestamp"
    ],
    [
     2,
@@ -846,7 +822,7 @@ const PAGES = [
     2,
     "Suggested workflow",
     "suggested-workflow",
-    "_rolling_phase_test calculation_method f_kde f_spei f_spi f_zscore find_trends fit_distribution_stats plot_cdf_comparison plot_trends standardize_data test_standardization"
+    "calculation_method f_kde f_spei f_spi f_zscore find_trends fit_distribution_stats plot_cdf_comparison plot_trends standardize_data test_standardization"
    ],
    [
     2,
@@ -884,13 +860,13 @@ const PAGES = [
     2,
     "Calibration against streamflow",
     "calibration-against-streamflow",
-    "Balance Pet Precipitation SIDI calibration_mode is_seasonal_sidi"
+    "Balance Pet Precipitation SIDI calibration_mode ds.CDN is_seasonal_sidi"
    ],
    [
     2,
     "Correlation diagnostics",
     "correlation-diagnostics",
-    "lag spi_sqi_corr"
+    ""
    ],
    [
     2,
@@ -968,7 +944,7 @@ const PAGES = [
    ],
    [
     2,
-    "Methods that need a calibrated SIDI",
+    "Methods that need a calibrated D(SPI)",
     "sidi-not-calibrated",
     "Balance Pet Precipitation Streamflow Streamflow.gap_filling Teleindex Temperature TypeError ds_balance plot_covariates"
    ],

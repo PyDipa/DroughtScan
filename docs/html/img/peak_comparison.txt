@@ -1,3 +1,3 @@
 At [   4 2007] over the last 36 months:
-  deficit_from_spi:        -7.785e+02
-  volume_anomaly_rolling:  -4.561e+02
+  deficit_from_spi:        -778.51 mm
+  observed_anomaly:        -456.07 mm

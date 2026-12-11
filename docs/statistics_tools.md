@@ -263,7 +263,7 @@ print("Best by AIC:",        result["best_by_AIC"])
 # Access KS statistic and mean CDF error for each family
 for family, fit in result["fits"].items():
     if fit is not None:
-        print(f"  {family}: D={fit['KS_statistic']:.4f}, "
+        print(f"  {family}: D={fit['KS_statistic']:.2f}, "
               f"err={fit['error_percent']:.2f}%")
 
 # --- Grouped analysis (by month) ---
@@ -523,7 +523,7 @@ analysis = test_standardization(ds.ts, groups=ds.m_cal[:, 0])
 for m in range(1, 13):
     rec = analysis[m]["recommendation"]
     D   = analysis[m]["fits"][rec]["KS_statistic"]
-    print(f"  Month {m:2d}: {rec:10s}  (D = {D:.4f})")
+    print(f"  Month {m:2d}: {rec:10s}  (D = {D:.2f})")
 
 # 3. ZOOM — inspect February more closely
 stats_feb = fit_distribution_stats(ds.ts[ds.m_cal[:, 0] == 2], dist="gamma")
@@ -649,9 +649,8 @@ hydroclimatic time series.
 > `find_trends()` and `plot_trends()` report the accumulated water deficit/surplus
 > over a moving window, from the reverse SPI — not a trend test (see the
 > [Visualization Guide](visualization_guide.md) and the
-> [User Guide](user_guide.md)). For a significance test of a sustained wet/dry
-> phase, `_rolling_phase_test` tests the mean of SPI-1 over a window against zero;
-> do not run a regression on the CDN, which is cumulative.
+> [User Guide](user_guide.md)). Do not run a regression on the CDN, which is
+> cumulative.
 
 ---
 

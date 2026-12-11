@@ -11,29 +11,30 @@
 <nav class="wiki" aria-label="Guide"></nav>
 <main>
 <h1>Core concepts</h1>
-<p class="sommario">Drought-Scan provides an <b>end-to-end framework</b> for monitoring and analyzing drought conditions at the basin scale. It combines <b>statistical drought indices</b>, <b>quantitative analysis</b>, and <b>visualization tools</b> into a single Python package.</p>
+<p class="sommario">Drought-Scan provides an <b>end-to-end framework</b> for monitoring and analyzing drought conditions at the river basin scale. It combines <b>statistical drought indices</b>, <b>quantitative analysis</b>, and <b>visualization tools</b> into a single Python package.</p>
 
 <h2 id="core-capabilities">Core Capabilities</h2>
 <div class="tab"><table>
 <tr><th>Capability</th><th>What it covers</th></tr>
-<tr><td><b>Data handling</b></td><td>Organizes meteorological and hydrological time series (precipitation, streamflow, PET, temperature, teleconnections) into a consistent calendar (<code>m_cal</code>) and spatial framework (shapefiles).</td></tr>
-<tr><td><b>Standardization methods</b></td><td>zero-inflated Gamma (<code>f_spi</code>), Pearson III (<code>f_spei</code>), Gaussian KDE (<code>f_kde</code>, default), z-score (<code>f_zscore</code>); custom methods via <code>register_standardization</code>. Exact forward and inverse transforms (<code>native_to_spi</code> / <code>spi_to_native</code>).</td></tr>
-<tr><td><b>Calibration against streamflow</b></td><td>the K and weighting scheme of the SIDI that best explain SQI₁ (also per season and with a time lag), with block-bootstrap CIs; benchmarks (OLS lag kernels, Nash-type Gamma kernel, IHACRES routing). R² is the squared Pearson correlation throughout.</td></tr>
-<tr><td><b>Visualization</b></td><td>the three "pillars" of drought monitoring (heatmap, SIDI, CDN), plus deficit/surplus bars, monthly profiles, spatial maps, and precipitation–streamflow diagnostics.</td></tr>
-<tr><td><b>Spatial extension</b></td><td>SPI-like and SIDI maps (and the native-unit deficit/surplus) at every grid point within the basin, for precipitation, PET, P−PET and temperature, with parallel processing.</td></tr>
+<tr><td><b>Data handling</b></td><td>Organizes meteorological and hydrological datasets into time series (precipitation, streamflow, PET, temperature, teleconnections) with a consistent calendar (<code>m_cal</code>) and spatial framework (shapefiles).</td></tr>
+<tr><td><b>Standardization methods</b></td><td>several methods are available to compute the SPI-like indices: zero-inflated Gamma (<code>f_spi</code>), Pearson III (<code>f_spei</code>), Gaussian KDE (<code>f_kde</code>, default) and z-score (<code>f_zscore</code>); you can also <a href="index-families.html#your-own-method">add your own</a>. Every method can be inverted exactly, so an index value can always be converted back to the absolute values of the data, and vice versa (<code>spi_to_native</code> / <code>native_to_spi</code>).</td></tr>
+<tr><td><b>Calibration against streamflow</b></td><td>finds how long the precipitation signal lasts and how it fades over time (the scale K and the weighting scheme of the D(SPI)) so as to best explain the observed monthly streamflow. Everything works on anomalies: the result is the set of SPI scales and weights that best reproduce SQI₁. It can also be done season by season, with block-bootstrap confidence intervals, and compared with benchmarks drawn from well-known hydrological models (OLS lag kernels, Nash-type Gamma kernel, IHACRES routing). R² is the squared Pearson correlation throughout.</td></tr>
+<tr><td><b>Visualization</b></td><td>the three "pillars" of drought monitoring: the heatmap of the SPI-like set at scales 1–K (K = 36 by default, customizable), the D(SPI) and the CDN. Plus: the CDN with the water deficit/surplus accumulated over moving windows (<code>plot_trends</code>), monthly profiles, spatial maps, and precipitation–streamflow diagnostics.</td></tr>
+<tr><td><b>Spatial extension</b></td><td>SPI-like and D(SPI) maps (and the native-unit deficit/surplus) at every grid point within the basin, for precipitation, PET, P−PET and temperature, with parallel processing.</td></tr>
 </table></div>
 
 <h2 id="drought-indices">Drought indices</h2>
 <div class="tab"><table>
 <tr><th>Index</th><th>Definition</th></tr>
 <tr><td><b>SPI</b></td><td>Standardized Precipitation Index, from 1 to K months (default K=36).</td></tr>
-<tr><td><b>SIDI</b></td><td>Standardized Integrated Drought Index: a weighted multi-scale index, standardized to mean 0 and variance 1.</td></tr>
+<tr><td><b>D(SPI)</b></td><td>Standardized Integrated Drought Index, <code>SIDI</code> in the library code (called <b>D</b> in the papers; D(·) of the corresponding index for the other families, e.g. D(SPEI), D(SQI)): a weighted multi-scale index, standardized to mean 0 and variance 1.</td></tr>
 <tr><td><b>CDN</b></td><td>Cumulative Deviation from Normal: integrates long-term memory of anomalies by cumulating the standard index at 1-month scale.</td></tr>
 <tr><td><b>SQI</b></td><td>Standardized Streamflow Index: SPI-like indicator based on river discharge.</td></tr>
 <tr><td><b>SPEI / SPETI</b></td><td>Balance- and PET-based drought indices.</td></tr>
+<tr><td><b>STI</b></td><td>Standardized Temperature Index: SPI-like indicator based on air temperature.</td></tr>
 </table></div>
 
-<h2 id="available-classes">Available Classes</h2>
+<h2 id="available-classes">Available classes, one for each index</h2>
 <div class="tab"><table>
 <tr><th>Class</th><th>Input</th><th>Index</th><th>Use case</th></tr>
 <tr><td><code>Precipitation</code></td><td>NetCDF or arrays</td><td>SPI</td><td>Meteorological drought</td></tr>
@@ -43,7 +44,7 @@
 <tr><td><code>Temperature</code></td><td>NetCDF or arrays</td><td>STI</td><td>Temperature variability</td></tr>
 <tr><td><code>Teleindex</code></td><td>CSV/Excel or arrays</td><td>(custom)</td><td>Large-scale climate drivers</td></tr>
 </table></div>
-<p>All classes share the same base (<code>BaseDroughtAnalysis</code>) and produce the same core outputs: <code>ts</code>, <code>m_cal</code>, <code>spi_like_set</code>, <code>SIDI</code>, <code>CDN</code>. Some analyses only apply to some classes — see the <a href="classes.html#what-each-class-can-do">capability table</a>.</p>
+<p>All classes share the same base (<code>BaseDroughtAnalysis</code>) and produce the same core outputs (see <a href="#what-the-object-holds">Core attributes</a> below). Some analyses only apply to some classes — see the <a href="classes.html#what-each-class-can-do">capability table</a>.</p>
 
 <h2 id="what-the-object-holds">Core Attributes</h2>
 <div class="tab"><table>
@@ -51,7 +52,7 @@
 <tr><td><code>ts</code></td><td>monthly time series (precipitation, streamflow, etc.).</td></tr>
 <tr><td><code>m_cal</code></td><td>calendar aligned with the time series, shape (N, 2) with [month, year].</td></tr>
 <tr><td><code>spi_like_set</code></td><td>set of SPI-like indices at scales 1–K, shape (K, N).</td></tr>
-<tr><td><code>SIDI</code></td><td>Standardized Integrated Drought Index, shape (N, 5) for 5 weighting schemes.</td></tr>
+<tr><td><code>SIDI</code></td><td>Standardized Integrated Drought Index, shape (N, 5) for the <a href="calibration.html#the-five-weighting-schemes">5 weighting schemes</a>.</td></tr>
 <tr><td><code>CDN</code></td><td>Cumulative Deviation from Normal, shape (N,).</td></tr>
 <tr><td><code>basin_name</code></td><td>name of the basin under analysis.</td></tr>
 <tr><td><code>index_name</code></td><td>name of the standardized index (e.g., 'SPI', 'SQI').</td></tr>
@@ -59,32 +60,11 @@
 <tr><td><code>area_kmq</code></td><td>area of the basin in km².</td></tr>
 <tr><td><code>K</code></td><td>maximum SPI scale (default 36).</td></tr>
 <tr><td><code>threshold</code></td><td>severity threshold (default −1; +1 for <code>Pet</code> and <code>Temperature</code>).</td></tr>
-<tr><td><code>weight_index</code></td><td>default SIDI column before any calibration (default 2).</td></tr>
-<tr><td><code>calibration_mode</code></td><td><code>None</code>, <code>'global'</code> or <code>'seasonal'</code> — which calibration <code>SIDI</code> carries.</td></tr>
+<tr><td><code>weight_index</code></td><td>default D(SPI) column before any calibration (default 2).</td></tr>
+<tr><td><code>calibration_mode</code></td><td>read-only: which calibration <code>SIDI</code> carries. It stays <code>None</code> until you commit one: <code>'global'</code> after <code>set_optimal_SIDI(..., overwrite=True)</code>, <code>'seasonal'</code> after <code>set_optimal_SIDI_seasonal(..., overwrite=True)</code>. The <code>analyze_correlation*</code> methods alone do not change it.</td></tr>
 <tr><td><code>Pgrid</code> / <code>PETgrid</code> / <code>Tgrid</code> / <code>prec_grid</code>, <code>pet_grid</code></td><td>input gridded data within the basin (when initialized from NetCDF).</td></tr>
 </table></div>
 
-<h2 id="the-five-weighting-schemes">The five weighting schemes</h2>
-<p>Note that ds.SIDI holds 5 time-series, one for each weighting scheme:</p>
-<div class="tab"><table>
-<tr><th class="c"><code>weight_index</code></th><th>Scheme</th><th>Label</th></tr>
-<tr><td class="c">0</td><td>equal weights</td><td><code>ew</code></td></tr>
-<tr><td class="c">1</td><td>linear decreasing</td><td><code>lindw</code></td></tr>
-<tr><td class="c"><b>2</b></td><td><b>geometrically decreasing</b> <i>(default; favors recent months)</i></td><td><code>geodw</code></td></tr>
-<tr><td class="c">3</td><td>linear increasing</td><td><code>liniw</code></td></tr>
-<tr><td class="c">4</td><td>geometrically increasing</td><td><code>geoiw</code></td></tr>
-</table></div>
-<p class="nuovo">The labels are those of <code>WEIGHT_LABELS</code>, printed by the calibration methods.</p>
-<p>In practice, decreasing schemes (1–2) often improve responsiveness to recent conditions while preserving multi-scale context.</p>
-
-<h2 id="back-to-physical-units">Back to physical units</h2>
-<div class="tab"><table>
-<tr><th>Method</th><th>Description</th></tr>
-<tr><td><code>normal_values()</code></td><td>"normal" values of the climatology (index = 0, exact inverse).</td></tr>
-<tr><td><code>native_to_spi()</code> / <code>spi_to_native()</code></td><td>exact conversion between native units and the index.</td></tr>
-<tr><td><code>deficit_from_spi()</code> / <code>volume_anomaly_rolling()</code></td><td>statistical and direct physical deficit over a window.</td></tr>
-</table></div>
-<p>See <a href="deficit.html">Trends and deficit</a>.</p>
 </main>
 <aside class="toc"></aside>
 </div>

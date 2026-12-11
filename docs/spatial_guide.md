@@ -2,7 +2,7 @@
 
 This section documents the **spatial analysis tools** available in Drought-Scan.
 While the standard workflow aggregates gridded data to a single basin-average time series,
-the spatial extension computes the **SPI-like index and the SIDI at every grid point**
+the spatial extension computes the **SPI-like index and the D(SPI) at every grid point**
 within the basin, producing spatially distributed maps at a target date.
 
 ---
@@ -13,15 +13,15 @@ When an object is initialized from a gridded NetCDF file (with a shapefile), the
 retains the full 3D grid (`n_months × n_rows × n_cols`) before spatial aggregation. The
 spatial methods replicate the same pipeline as the basin-level index — standardization,
 weighted ensemble mean, standardization on the baseline — independently at each valid
-grid point, so a pixel's SIDI is exactly what `ds.SIDI` would be for a basin made of that
+grid point, so a pixel's D(SPI) is exactly what `ds.SIDI` would be for a basin made of that
 pixel alone.
 
 | Class | Grid used | Maps of |
 |---|---|---|
-| `Precipitation` | `ds.Pgrid` | SPI, SIDI |
-| `Pet` | `ds.PETgrid` | SPETI, SIDI |
-| `Balance` | `ds.prec_grid − ds.pet_grid` (pixel-wise P − PET) | SPEI, SIDI |
-| `Temperature` | `ds.Tgrid` | STI, SIDI |
+| `Precipitation` | `ds.Pgrid` | SPI, D(SPI) |
+| `Pet` | `ds.PETgrid` | SPETI, D(SPETI) |
+| `Balance` | `ds.prec_grid − ds.pet_grid` (pixel-wise P − PET) | SPEI, D(SPEI) |
+| `Temperature` | `ds.Tgrid` | STI, D(STI) |
 
 Objects built from `ts`/`m_cal` (no grid), `Streamflow` and `Teleindex` have no spatial
 maps and raise a clear error. A `Balance` whose P and PET grids have different spatial
@@ -38,7 +38,7 @@ The maps are stored in the object and drawn with `plot_spatial()`.
 
 **Two methods, two products, one date.**
 
-- `spatial_sidi()` → `ds.SIDI_grid` (the SIDI, all weighting schemes) and `ds.spatial_K`;
+- `spatial_sidi()` → `ds.SIDI_grid` (the D(SPI), all weighting schemes) and `ds.spatial_K`;
 - `spatial_spi()` → `ds.SPI_grid` (the SPI-like index at the requested windows) and
   `ds.reverse_SPI_grid` (its native-unit deficit/surplus).
 
@@ -67,10 +67,10 @@ ds.spatial_sidi(
   one, else the last month of `ds.m_cal` (§4).
 
 - `K` : int or sequence of 5 int, optional
-  Month-scale(s) of the SIDI ensemble: one value for all five weighting schemes, or one
+  Month-scale(s) of the D(SPI) ensemble: one value for all five weighting schemes, or one
   per scheme (as `analyze_correlation`'s `best_k_per_weight`). `ds.K` is never modified.
   Default: **whatever calibration the object carries** — `ds.seasonal_params` if a
-  seasonal SIDI was committed, else `ds.optimal_k` if a global one was, else `ds.K` — so
+  seasonal D(SPI) was committed, else `ds.optimal_k` if a global one was, else `ds.K` — so
   the grid matches `ds.SIDI`. A printed note says which calibration is followed.
 
 - `seasonal_params` : dict, optional
@@ -84,7 +84,7 @@ ds.spatial_sidi(
   `K` is resolved to the per-scheme optima (`best_k_per_weight`) of the season
   containing `timestamp`, overriding any `K` passed, and each pixel is standardized on
   that season's baseline months only — the same per-season reference as the seasonal
-  SIDI.
+  D(SPI).
 
 - `agg` : str, optional
   `'quarter'`, `'semiannual'`, `'four-monthly'`, `'monthly'` or `'custom'`. Only used with
@@ -95,7 +95,7 @@ ds.spatial_sidi(
 
 ### 2.2 Stored attributes
 
-- **`ds.SIDI_grid`** : ndarray `(n_rows, n_cols, 5)` — the SIDI at the target date, one
+- **`ds.SIDI_grid`** : ndarray `(n_rows, n_cols, 5)` — the D(SPI) at the target date, one
   layer per weighting scheme (`ds.SIDI_grid[:, :, weight_index]`).
 - **`ds.spatial_K`** : the K used (scalar or one per scheme).
 - **`ds.spatial_timestamp`** : ndarray `(2,)`, `[month, year]`.
@@ -127,7 +127,7 @@ print(ds.SIDI_grid.shape)                         # (n_rows, n_cols, 5)
 print(ds.spatial_timestamp)                       # [8, 2003]
 ```
 
-### 2.4 Mapping a calibrated SIDI
+### 2.4 Mapping a calibrated D(SPI)
 
 **A. Known K, nothing committed.** Pass `K` directly:
 
@@ -146,7 +146,7 @@ ds.spatial_sidi()
 ds.plot_spatial(var='SIDI')
 ```
 
-**C. Seasonal calibration.** A single global `K` cannot replicate the seasonal SIDI: each
+**C. Seasonal calibration.** A single global `K` cannot replicate the seasonal D(SPI): each
 season has its own K per scheme and its own baseline months. Both routes resolve the
 season from `timestamp`.
 

@@ -153,7 +153,7 @@ print("Best by AIC:",        result["best_by_AIC"])
 # Access KS statistic and mean CDF error for each family
 for family, fit in result["fits"].items():
     if fit is not None:
-        print(f"  {family}: D={fit['KS_statistic']:.4f}, "
+        print(f"  {family}: D={fit['KS_statistic']:.2f}, "
               f"err={fit['error_percent']:.2f}%")
 
 # --- Grouped analysis (by month) ---
@@ -163,15 +163,15 @@ results_by_month = test_standardization(ds.ts, groups=ds.m_cal[:, 0])
 print("January:", results_by_month[1]["recommendation"])
 print("July:",    results_by_month[7]["recommendation"])</code></pre>
 <!--fig:test_standardization--><pre class="uscita"><code>-- standardization | all | n=149 --
-   winner:            kde       err 0.80%   KS p_boot 0.766
-   admitted (p&gt;=0.05): gaussian 0.338, gamma 0.876, pearson3 0.932, kde 0.766   [4/4 | non-preferred 3/3]
+   winner:            kde       err 0.80%   KS p_boot 0.744
+   admitted (p&gt;=0.05): gaussian 0.308, gamma 0.848, pearson3 0.936, kde 0.744   [4/4 | non-preferred 3/3]
    rejected (p&lt;0.05):  -
 Recommended family: kde
 Best by AIC: gamma
-  gaussian: D=0.0557, err=2.23%
-  gamma: D=0.0389, err=1.27%
-  pearson3: D=0.0349, err=1.03%
-  kde: D=0.0338, err=0.80%
+  gaussian: D=0.06, err=2.23%
+  gamma: D=0.04, err=1.27%
+  pearson3: D=0.03, err=1.03%
+  kde: D=0.03, err=0.80%
 January: kde
 July: kde</code></pre>
 <figure class="fig"><img src="img/test_standardization.png" alt="" loading="lazy"><figcaption><code>test_standardization(data)</code> on August precipitation. The twelve per-month report blocks of the grouped call are omitted from the output.</figcaption></figure><!--/fig:test_standardization-->
@@ -338,7 +338,7 @@ analysis = test_standardization(ds.ts, groups=ds.m_cal[:, 0])
 for m in range(1, 13):
     rec = analysis[m]["recommendation"]
     D   = analysis[m]["fits"][rec]["KS_statistic"]
-    print(f"  Month {m:2d}: {rec:10s}  (D = {D:.4f})")
+    print(f"  Month {m:2d}: {rec:10s}  (D = {D:.2f})")
 
 # 3. ZOOM — inspect February more closely
 stats_feb = fit_distribution_stats(ds.ts[ds.m_cal[:, 0] == 2], dist="gamma")
@@ -422,7 +422,7 @@ plot_cdf_comparison(data, dist="pearson3", unit="mm")</code></pre>
   <li><b>Act</b><i>Within DroughtScan</i> → re-initialize the object with the appropriate <code>calculation_method</code> (<code>f_kde</code>, <code>f_spi</code>, <code>f_spei</code>, <code>f_zscore</code>, or a registered custom method). <i>Standalone data</i> → use <code>standardize_data()</code> to apply the PIT transform.</li>
 </ol>
 <p>These tools do not enforce any specific decision, but provide a <b>transparent, reproducible, and quantitative basis</b> for choosing how to standardize your hydroclimatic time series.</p>
-<div class="box nota"><b>Note on trend analysis</b><p><code>find_trends()</code> and <code>plot_trends()</code> report the accumulated water deficit/surplus over a moving window, from the reverse SPI — not a trend test (see <a href="deficit.html">Trends and deficit</a>). For a significance test of a sustained wet/dry phase, <code>_rolling_phase_test</code> tests the mean of SPI-1 over a window against zero; do not run a regression on the CDN, which is cumulative.</p></div>
+<div class="box nota"><b>Note on trend analysis</b><p><code>find_trends()</code> and <code>plot_trends()</code> report the accumulated water deficit/surplus over a moving window, from the reverse SPI — not a trend test (see <a href="deficit.html">Trends and deficit</a>). Do not run a regression on the CDN, which is cumulative.</p></div>
 
 <h2 id="find-overlap">Utility functions: find_overlap</h2>
 <pre><code>from drought_scan.utils import find_overlap

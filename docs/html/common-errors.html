@@ -21,7 +21,7 @@
 <tr><td><code>ValueError: Start/End baseline year … not found</code></td><td><a href="#baseline-years-not-in-the-data">Inconsistent baseline years or timestamp gaps</a></td></tr>
 <tr><td>fit does not converge</td><td><a href="#fit-does-not-converge">Too few data points for fitting distributions</a></td></tr>
 <tr><td><code>ValueError: Unknown calculation_method</code></td><td><a href="#unknown-calculation-method">Unknown calculation_method</a></td></tr>
-<tr><td>error from <code>plot_covariates</code>, <code>ds_balance</code>, <code>gap_filling</code>; <code>TypeError</code> on correlation</td><td><a href="#sidi-not-calibrated">Methods that need a calibrated SIDI</a></td></tr>
+<tr><td>error from <code>plot_covariates</code>, <code>ds_balance</code>, <code>gap_filling</code>; <code>TypeError</code> on correlation</td><td><a href="#sidi-not-calibrated">Methods that need a calibrated D(SPI)</a></td></tr>
 <tr><td><code>ValueError: No spatial grid</code></td><td><a href="#no-spatial-grid">Spatial methods without a grid</a></td></tr>
 </table></div>
 
@@ -83,8 +83,8 @@ ds = DS.Precipitation(ts=my_ts, m_cal=my_mcal, shape=my_shape, calculation_metho
 <pre class="uscita"><code>ValueError: Unknown calculation_method &lt;function my_method ...&gt;: expected one of f_spi (zero-inflated Gamma), f_spei (Pearson III), f_kde (Gaussian KDE), f_zscore (z-score) ...</code></pre>
 <p><b>Solution</b>: use a built-in method (optionally wrapped in <code>functools.partial</code>), or register your own with <code>drought_scan.utils.drought_indices.register_standardization</code> (see <a href="index-families.html#your-own-method">Index families</a>).</p>
 
-<h2 id="sidi-not-calibrated">Methods that need a calibrated SIDI</h2>
-<p><code>plot_covariates</code>, <code>ds_balance</code> and <code>Streamflow.gap_filling</code> read the SIDI calibrated against the streamflow, and raise if the object still carries the default one. Run the correlation analysis and commit it first:</p>
+<h2 id="sidi-not-calibrated">Methods that need a calibrated D(SPI)</h2>
+<p><code>plot_covariates</code>, <code>ds_balance</code> and <code>Streamflow.gap_filling</code> read the D(SPI) calibrated against the streamflow, and raise if the object still carries the default one. Run the correlation analysis and commit it first:</p>
 <pre><code>A = prec.analyze_correlation(streamflow)
 prec.set_optimal_SIDI(A['best_k_per_weight'], A['col_best_weight'], overwrite=True)
 # or, seasonal:

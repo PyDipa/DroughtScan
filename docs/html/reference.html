@@ -52,14 +52,14 @@
 <p>deficit/surplus over moving windows from the reverse SPI (the numbers behind <code>plot_trends</code>). <a class="vedi" href="deficit.html#find-trends">Guide</a></p></div>
 <div class="funz"><code class="firma">deficit_from_spi(window, spi=None)</code>
 <p>statistical and direct physical deficit over a window. <a class="vedi" href="deficit.html#two-ways-to-count-the-missing-water">Guide</a></p></div>
-<div class="funz"><code class="firma">volume_anomaly_rolling(window)</code>
+<div class="funz"><code class="firma">observed_anomaly(window)</code>
 <p>statistical and direct physical deficit over a window.</p></div>
 
 <h2 id="calibration-against-streamflow">Calibration against streamflow</h2>
 <p><code>Precipitation</code>, <code>Pet</code>, <code>Balance</code> only.</p>
 <div class="funz"><code class="firma">analyze_correlation(streamflow, plot=True, plot_mode="all", n_boot=0, block_length=None,
                     ci=(2.5, 97.5), circular=True, random_state=None)</code>
-<p>R² of SIDI vs SQI₁ for every (K, weighting scheme); optional block bootstrap. <a class="vedi" href="calibration.html#analyze-correlation">Guide</a></p></div>
+<p>R² of D(SPI) vs SQI₁ for every (K, weighting scheme); optional block bootstrap. <a class="vedi" href="calibration.html#analyze-correlation">Guide</a></p></div>
 <div class="funz"><code class="firma">analyze_correlation_seasonal(streamflow, agg='quarter', plot=True, seasons=None, n_boot=0,
                              block_length=None, ci=(2.5, 97.5), circular=True, random_state=None)</code>
 <p>per season, and on moving windows of years. <a class="vedi" href="calibration.html#seasonal-calibration">Guide</a></p></div>
@@ -67,10 +67,12 @@
 <p>commit a global or seasonal calibration (mutually exclusive). <a class="vedi" href="calibration.html#the-calibration-states">Guide</a></p></div>
 <div class="funz"><code class="firma">set_optimal_SIDI_seasonal(seasonal_corr, agg='quarter', seasons=None, overwrite=False)</code>
 <p>commit a global or seasonal calibration (mutually exclusive).</p></div>
+<div class="funz"><code class="firma">recalculate_CDN(from_series_start=False)</code>
+<p>recompute the CDN from the baseline start (default) or from the first month of the series; overwrites <code>ds.CDN</code>. <a class="vedi" href="deficit.html#cdn-start">Guide</a></p></div>
 <div class="funz"><code class="firma">recalculate_SIDI(K)</code>
-<p>recompute SIDI with a custom K (one value, or one per weighting scheme). <a class="vedi" href="calibration.html#without-committing">Guide</a></p></div>
-<div class="funz nuovo"><code class="firma">recalculate_SIDI_seasonal(seasonal_params, seasons)</code>
-<p>The seasonal SIDI for a given configuration, without changing the object.</p></div>
+<p>recompute D(SPI) with a custom K (one value, or one per weighting scheme). <a class="vedi" href="calibration.html#without-committing">Guide</a></p></div>
+<div class="funz"><code class="firma">recalculate_SIDI_seasonal(seasonal_params, seasons)</code>
+<p>The seasonal D(SPI) for a given configuration, without changing the object.</p></div>
 <div class="funz"><code class="firma">recalculate_SIDI_seasonal_all_schemes(seasonal_corr, seasons)</code>
 <p>the five per-scheme seasonal series without committing anything.</p></div>
 <div class="funz"><code class="firma">calibration_mode</code> · <code class="firma">is_seasonal_sidi</code>
@@ -78,17 +80,7 @@
 
 <h2 id="correlation-diagnostics">Correlation diagnostics</h2>
 <div class="funz"><code class="firma">spi_sqi_corr(streamflow, plot=True)</code>
-<p>month-wise SPIₖ–SQI₁ R² matrix, without or with a time lag. <a class="vedi" href="streamflow-tools.html#month-by-month-spi-sqi-corr">Guide</a></p></div>
-<div class="funz"><code class="firma">spi_sqi_corr_lagged(streamflow, max_lag=24, lag=0, plot=True)</code>
-<p>month-wise SPIₖ–SQI₁ R² matrix, without or with a time lag.</p></div>
-<div class="funz nuovo"><code class="firma">spi_sqi_corr_curves(streamflow, ax=None)</code>
-<p>The <code>spi_sqi_corr</code> matrix as 12 curves of R² against scale.</p></div>
-<div class="funz"><code class="firma">analyze_correlation_lagged(streamflow, lag=1, plot=True, plot_mode="all")</code>
-<p>the same with the SIDI leading SQI₁ by <code>lag</code> months. <a class="vedi" href="streamflow-tools.html#lead-time-analyze-correlation-lagged">Guide</a></p></div>
-<div class="funz"><code class="firma">analyze_correlation_seasonal_rolling(streamflow, agg='quarter', seasons=None, window_length=30,
-                                     step=10, min_coverage=20, plot=True)</code>
-<p>per season, and on moving windows of years. <a class="vedi" href="streamflow-tools.html#stability-over-time">Guide</a></p></div>
-
+<p>month-wise SPIₖ–SQI₁ R² matrix. <a class="vedi" href="streamflow-tools.html#month-by-month-spi-sqi-corr">Guide</a></p></div>
 <h2 id="benchmarks">Benchmarks</h2>
 <div class="funz"><code class="firma">benchmark_convolution(streamflow, var=None, Kmax=None, plot=True, agg=None, seasons=None, n_boot=0, ...)</code>
 <p>Benchmark A (<code>var='P'</code>): free OLS lag kernel on raw P → Q (unit hydrograph). Benchmark B (<code>var='SPI'</code>): free OLS lag kernel on SPI1 → SQI1. <a class="vedi" href="benchmarks.html">Guide</a></p></div>
@@ -100,22 +92,20 @@
 <div class="funz"><code class="firma">benchmark_ihacres(streamflow, K=None, plot=True, agg=None, seasons=None, n_boot=0, ...,
                   boot_l_step=3, driver_var='P', target_var='SQI')</code>
 <p>Two linear reservoirs (fast/slow, mixed by α) — IHACRES routing.</p></div>
-<div class="funz"><code class="firma">analyze_convolution_irf(streamflow, driver_var='SPI', plot=True, plot_mode='all')</code> <span class="etichetta">Precipitation</span>
-<p>The five SIDI weighting shapes used as fixed lag kernels on SPI1 (or raw P).</p></div>
 
 <h2 id="maps">Maps</h2>
 <div class="funz"><code class="firma">spatial_sidi(timestamp=None, K=None, seasonal_params=None, agg=None, seasons=None)</code>
-<p>gridded SIDI at a target date (follows the committed calibration). <a class="vedi" href="spatial.html#spatial-sidi">Guide</a></p></div>
+<p>gridded D(SPI) at a target date (follows the committed calibration). <a class="vedi" href="spatial.html#spatial-sidi">Guide</a></p></div>
 <div class="funz"><code class="firma">spatial_spi(windows=None, timestamp=None)</code>
 <p>gridded SPI-like index and its native-unit deficit/surplus. <a class="vedi" href="spatial.html#spatial-spi">Guide</a></p></div>
 <div class="funz"><code class="firma">plot_spatial(var='SIDI', weight_index=None, month_scale=None, ax=None, title=None, cmap=None,
              neutral_band=0.5)</code>
-<p>maps of SIDI, the SPI-like index, or its reverse. <a class="vedi" href="spatial.html#plot-spatial">Guide</a></p></div>
+<p>maps of D(SPI), the SPI-like index, or its reverse. <a class="vedi" href="spatial.html#plot-spatial">Guide</a></p></div>
 
 <h2 id="plots-and-export">Plots and export</h2>
 <div class="funz"><code class="firma">plot_scan(optimal_k=None, weight_index=None, year_ext=None, split_plot=None, plot_order=None,
           saveplot=False, figsize=None)</code>
-<p>full overview (heatmap, SIDI, CDN). <a class="vedi" href="visualization.html#the-scan-plot-scan">Guide</a></p></div>
+<p>full overview (heatmap, D(SPI), CDN). <a class="vedi" href="visualization.html#the-scan-plot-scan">Guide</a></p></div>
 <div class="funz"><code class="firma">plot_trends(windows=[12, 36, 60, 120], figsize=None, show_spi=False, ax=None, year_ext=None, unit=None)</code>
 <p>CDN with deficit/surplus bars for multiple window sizes. <a class="vedi" href="visualization.html#trends-plot-trends">Guide</a></p></div>
 <div class="funz"><code class="firma">plot_monthly_profile(var=None, var_name=None, cumulate=False, ax=None, highlight_years=None,
@@ -126,11 +116,9 @@
 <div class="funz"><code class="firma">plot_boundary(ax=None, figsize=(7, 7), buffer_deg=0.15, facecolor='#e8e8e8', edgecolor='k', linewidth=1.2)</code>
 <p>basin shapefile on an equal-area projection.</p></div>
 <div class="funz"><code class="firma">plot_covariates(streamflow, year_ext=None, split_plot=False, weight_index=None, ax=None)</code>
-<p>calibrated SIDI alongside SQI₁.</p></div>
+<p>calibrated D(SPI) alongside SQI₁.</p></div>
 <div class="funz"><code class="firma">export_scan_plot_csv(weight_index=None, optimal_k=None, name=None, out_dir="exports")</code>
 <p>export data needed to replicate <code>plot_scan</code> in external tools.</p></div>
-<div class="funz"><code class="firma">severe_events_old(weight_index=None, plot=True, max_events=None, labels=False, unit=None, name=None)</code> <span class="etichetta proposto">obsolete</span>
-<p>obsolete, kept only to reproduce Di Paola et al. (2025).</p></div>
 
 <h2 id="class-specific-methods">Class-specific methods</h2>
 <div class="funz"><code class="firma">Precipitation.ds_balance(streamflow, weight_index=None, verbose=True)</code>
@@ -140,7 +128,7 @@
 <div class="funz"><code class="firma">Precipitation.import_forecast(forecast_path, clima_path=None, verbose=True)</code>
 <p>import forecast ensembles.</p></div>
 <div class="funz"><code class="firma">Streamflow.gap_filling(precipitation, weight_index=None)</code>
-<p>reconstruct missing streamflow from a calibrated SIDI. <a class="vedi" href="streamflow-tools.html#gap-filling">Guide</a></p></div>
+<p>reconstruct missing streamflow from a calibrated D(SPI). <a class="vedi" href="streamflow-tools.html#gap-filling">Guide</a></p></div>
 <div class="funz"><code class="firma">Streamflow.BFI(block_size=5, plot=True, figsize=(14, 5))</code>
 <p>Baseflow Index (requires the daily file, <code>data_path</code>). <a class="vedi" href="streamflow-tools.html#baseflow-index">Guide</a></p></div>
 <div class="funz"><code class="firma">Streamflow.plot_annual_ts(DSO, starting_month=8, values='abs')</code>
@@ -160,13 +148,13 @@
 <p>standalone visual diagnostic (empirical vs theoretical CDF/PDF).</p></div>
 <div class="funz"><code class="firma">standardize_data(data, analysis_result, groups=None, plot=True)</code> <span class="dove">drought_scan.utils.statistics</span>
 <p>transforms the raw data into standard-normal scores (z-scores) using the Probability Integral Transform (PIT). <a class="vedi" href="statistics.html#standardize-data">Guide</a></p></div>
-<div class="funz nuovo"><code class="firma">bootstrap_summary_table(result, ci=(2.5, 97.5), ...)</code> <span class="dove">drought_scan.utils</span>
+<div class="funz"><code class="firma">bootstrap_summary_table(result, ci=(2.5, 97.5), ...)</code> <span class="dove">drought_scan.utils</span>
 <p>The per-scheme peak table of a bootstrap result. <a class="vedi" href="bootstrap.html#the-summary-table">Guide</a></p></div>
 <div class="funz"><code class="firma">effective_month_weights(K=36, plot=True, ax=None)</code> · <code class="firma">effective_weights_at_optimum(best_k, plot=True, ax=None, title=None, n_lags=None)</code> <span class="dove">drought_scan.utils.drought_indices</span>
 <p>draws W_eff for the five schemes at the same K. <a class="vedi" href="bootstrap.html#effective-weights-and-mean-age">Guide</a></p></div>
 <div class="funz"><code class="firma">find_overlap(m_cal1, m_cal2)</code> <span class="dove">drought_scan.utils</span>
 <p>find the common temporal window between two calendar arrays. <a class="vedi" href="statistics.html#find-overlap">Guide</a></p></div>
-<div class="funz nuovo"><code class="firma">savefig(fname)</code> <span class="dove">drought_scan.utils</span>
+<div class="funz"><code class="firma">savefig(fname)</code> <span class="dove">drought_scan.utils</span>
 <p>Save the current figure.</p></div>
 </main>
 <aside class="toc"></aside>

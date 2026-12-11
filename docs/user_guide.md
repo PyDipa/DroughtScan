@@ -64,7 +64,7 @@ print("CDN (cumulative SPI1 from the starting baseline year):", ds.CDN.shape)
 ```
 
 What happens here:
-- The library reads the NetCDF precipitation, clips/aggregates it over the basin shapefile, builds a monthly calendar (`m_cal`), and computes SPI (1–K), SIDI, and CDN over the **baseline** `start_baseline_year:end_baseline_year`.
+- The library reads the NetCDF precipitation, clips/aggregates it over the basin shapefile, builds a monthly calendar (`m_cal`), and computes SPI (1–K), D(SPI), and CDN over the **baseline** `start_baseline_year:end_baseline_year`.
 
 You can access the data as shown in the prints. For example, `ds.ts` is the monthly precipitation time series imported and aggregated at the river basin scale, while `ds.CDN` is the Cumulative Deviation from Normal. 
 For the full list of variables and methods explore examples and usage notes below. You can also find 
@@ -106,7 +106,7 @@ This is useful for customized pre-processing pipelines or when your data is alre
 
 Below are the most impactful options, with defaults and when you might want to change them:
 
-- **`K` (int)** — *maximum temporal scale for SPI/SIDI*  
+- **`K` (int)** — *maximum temporal scale for SPI/D(SPI)*  
   Default: `36`.  
   Interpretation: `K` sets the longest memory of your indices.  
   - `K=36` (3 years): good general-purpose horizon for basin-scale drought.  
@@ -114,11 +114,11 @@ Below are the most impactful options, with defaults and when you might want to c
   - `K=24` (2 years): focuses on shorter integrated dynamics.  
   In short, larger `K` → longer memory and smoother signals.
 
-- **`threshold` (float)** — *severity threshold for events (e.g., on SIDI)*  
+- **`threshold` (float)** — *severity threshold for events (e.g., on D(SPI))*  
   Default: `-1` (`+1` for `Pet` and `Temperature`, where high values are the critical ones).  
   Meaning: events below the threshold are flagged as severe.  
   - `-1` corresponds to 1 standard deviation below the mean of a standardized index.  
-  - In the Po River case study (see paper), `-1` proved effective for **severe** drought identification; adjust for your basin by comparing the SIDI with some observed impact variable.
+  - In the Po River case study (see paper), `-1` proved effective for **severe** drought identification; adjust for your basin by comparing the D(SPI) with some observed impact variable.
   
 - **`calculation_method` (callable)** — *index family for standardization*  
   Default: `f_kde` (non-parametric fit via Gaussian Kernel Density Estimation, Silverman bandwidth).  
@@ -152,7 +152,7 @@ Below are the most impactful options, with defaults and when you might want to c
   ```
   An unregistered method is rejected at construction with the list of the available ones.
 
-- **`weight_index` (int)** — *weighting scheme for SIDI aggregation across scales*  
+- **`weight_index` (int)** — *weighting scheme for D(SPI) aggregation across scales*  
   Default: `2` (geometrically decreasing), for every class.  
   This is the column that plots and exports read *before* any calibration. After a
   calibration against a streamflow the default column changes (see §9.1.3): the
@@ -190,12 +190,8 @@ ds.plot_scan()
 ds.plot_trends()
 ```
 
-which show how baseline and threshold affect the scan of SPI/SIDI/CDN time series and the detection of drought episodes.
+which show how baseline and threshold affect the scan of SPI/D(SPI)/CDN time series and the detection of drought episodes.
 
-> `ds.severe_events_old()` (event detection and deficit per event) is **obsolete**:
-> it is kept only to reproduce the first publication of the method
-> (Di Paola et al., 2025) and has known defects listed in its docstring. Do not use
-> it for new analyses.
  
 Please see the [Visualization Guide](visualization_guide.md) for further details about plotting methods.
 
@@ -336,9 +332,6 @@ R = ds.find_trends(windows=[12, 36])
 > Until 2026-09 this method ran a rolling OLS regression on the CDN and reported
 > slopes and p-values. The CDN is a cumulative sum, so those p-values were
 > spurious by construction, and `plot_trends()` had already stopped using them.
-> For a genuine test of a sustained wet/dry phase, use
-> `utils.statistics._rolling_phase_test`, which tests the **mean of SPI-1**
-> (approximately serially independent) over a window against zero.
 
 Larger `W` filters short-term oscillations and emphasizes structural cycles.
 For typical basin-scale analyses, **W = 36–60 months** captures multi-annual
@@ -363,11 +356,13 @@ offers two complementary methods, both returning native units (mm for
   Anchors the deficit to the **statistical exceptionality** of the event,
   preserving symmetry between dry and wet tails in standardized space.
 
-- **`volume_anomaly_rolling(window)`** — *physical water-balance perspective.*
-  Direct summation of monthly `(obs − normal)` anomalies over the window.
-  Returns the **observed physical deficit/surplus** — the quantity that
-  water managers, irrigation boards, and ecological-flow assessments
-  recognise. No statistical transformation involved.
+- **`observed_anomaly(window)`** — *physical water-balance perspective.*
+  Direct summation of observed monthly anomalies over the selected window.
+  Each monthly anomaly is calculated as the difference between the observed
+  value and the corresponding calendar-month normal (SPI1 = 0). The anomalies
+  are then summed over the window without any statistical transformation,
+  yielding the **cumulative physical deficit or surplus** relative to normal
+  conditions.
 
 The two estimates correlate strongly but **diverge at extremes**, especially
 for precipitation, which is bounded below by zero (you cannot rain less than
@@ -382,7 +377,7 @@ A practical guide:
 | Goal | Recommended method |
 |------|-------------------|
 | Reporting headline numbers in papers and outreach | `deficit_from_spi` |
-| Reservoir / water-balance accounting (real cubic metres) | `volume_anomaly_rolling` |
+| Reservoir / water-balance accounting (real cubic metres) | `observed_anomaly` |
 | Cross-basin comparison of drought severity | `deficit_from_spi` |
 | Sanity check on either method | use both, compare |
 
@@ -398,14 +393,14 @@ window = 36
 d_spi = ds.deficit_from_spi(window=window)
 
 # Physically-observed deficit
-d_obs = ds.volume_anomaly_rolling(window=window)
+d_obs = ds.observed_anomaly(window=window)
 
 # Peak event comparison
 import numpy as np
 idx = np.nanargmin(d_spi)
 print(f"At {ds.m_cal[idx]} over the last {window} months:")
-print(f"  deficit_from_spi:        {d_spi[idx]:.3e}")
-print(f"  volume_anomaly_rolling:  {d_obs[idx]:.3e}")
+print(f"  deficit_from_spi:        {d_spi[idx]:.2f} mm")
+print(f"  observed_anomaly:        {d_obs[idx]:.2f} mm")
 ```
 
 For visualization, see `plot_trends` in the
@@ -418,8 +413,10 @@ which combines the CDN curve with the deficit bars in a single figure.
 > corresponding precipitation deficit may signal **destocking from cryospheric
 > or groundwater reservoirs** (glaciers, snowpack, aquifers); a streamflow
 > deficit much smaller may signal **buffering by lake regulation or
-> reservoir operation**. These contrasts are valuable diagnostic information,
-> not artefacts.
+> reservoir operation**. Such contrasts can be useful diagnostic
+> clues, but they should be interpreted with caution: they may also reflect data
+> errors, measurement uncertainty or noise, and need to be checked against
+> independent information before being attributed to a physical process.
 ---
 
 
@@ -427,7 +424,7 @@ which combines the CDN curve with the deficit bars in a single figure.
 For drought analysis based on other standardized indices like SQI, 
 SPEI or SPETI you can use the corresponding `Streamflow`, `Balance` and `Pet` classes. 
 They share the same initialization philosophy: provide `ts/m_cal` **or** file paths, 
-set `K`, `baseline`, `calculation_method`, and optionally a `threshold` aligned with your risk definition. Outputs include **SQI/SPEI/SPETI** (SPI-like arrays), **SIDI**, and **CDN** computed by using the 1-month scale of the obtained index.
+set `K`, `baseline`, `calculation_method`, and optionally a `threshold` aligned with your risk definition. Outputs include **SQI/SPEI/SPETI** (SPI-like arrays), the corresponding **D(·)** (D(SQI), D(SPEI), D(SPETI)), and **CDN** computed by using the 1-month scale of the obtained index.
 
 
 
@@ -452,13 +449,13 @@ Note: If daily data are detected in Streamflow, they are **averaged** to monthly
   distribution best fits your data.
 
 - **Interpretation**  
-  - *Precipitation*: meteorological drought (SPI/SIDI/CDN).  
-  - *Streamflow*: hydrological drought (SQI/SIDI/CDN), directly comparable to precipitation through correlation.  
+  - *Precipitation*: meteorological drought (SPI/D(SPI)/CDN).  
+  - *Streamflow*: hydrological drought (SQI/D(SQI)/CDN), directly comparable to precipitation through correlation.  
   - *Pet*: climatic driver that can be used on its own or combined with precipitation.  
   - *Balance*: meteorological drought using the input for SPEI-like indices.  
 
 Once initialized, every class provides the same core outputs (SPI-like set,
-SIDI, CDN, reverse transforms, deficits, plots), so meteorological, hydrological and
+D(SPI), CDN, reverse transforms, deficits, plots), so meteorological, hydrological and
 climatic signals can be compared under a unified framework. Some analyses, however,
 only make sense for some classes:
 
@@ -466,13 +463,13 @@ only make sense for some classes:
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
 | Core outputs, `plot_scan`, `find_trends`, deficits | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Correlation with a streamflow (`analyze_correlation*`, `spi_sqi_corr*`, benchmarks) | ✓ | ✓ | ✓ | – | – | – |
-| SIDI calibration (`set_optimal_SIDI*`) | ✓ | ✓ | ✓ | – | – | – |
+| D(SPI) calibration (`set_optimal_SIDI*`) | ✓ | ✓ | ✓ | – | – | – |
 | Spatial maps (`spatial_sidi`, `spatial_spi`, `plot_spatial`) — needs a NetCDF input | ✓ | ✓ | ✓ (pixel P−PET) | – | ✓ | – |
 | Water balance (`ds_balance`) | ✓ | – | – | – | – | – |
 | `gap_filling`, `BFI`, `plot_annual_ts` | – | – | – | ✓ | – | – |
 
 For `Pet`, the correlation with streamflow is usually **negative** (high PET, low
-flow): R² does not show the sign, but the calibrated SIDI and the regressions that
+flow): R² does not show the sign, but the calibrated D(SPETI) and the regressions that
 use it (`plot_covariates`, `gap_filling`) keep it.
 
 
@@ -495,27 +492,27 @@ streamflow = DS.Streamflow(data_path = river_path,
 
 ## 9) Streamflow (SQI) — symmetry with Precipitation
 
-Precipitation and streamflow are intrinsically linked as part of the hydrological cycle and represent key indicators for understanding drought. A reduction in precipitation can directly lead to decreased river discharge, reduced groundwater recharge, and lower reservoir storage. This extends the impacts of drought on water availability over time, often with a delayed effect. Drought-Scan explicitly analyzes this relationship through the correlation between the Standardized Drought Integration Index (SIDI), derived from SPI, and the one-month Streamflow Drought Index (SQI1).
+Precipitation and streamflow are intrinsically linked as part of the hydrological cycle and represent key indicators for understanding drought. A reduction in precipitation can directly lead to decreased river discharge, reduced groundwater recharge, and lower reservoir storage. This extends the impacts of drought on water availability over time, often with a delayed effect. Drought-Scan explicitly analyzes this relationship through the correlation between the integrated drought index D(SPI) (`SIDI` in the code) and the one-month Streamflow Drought Index (SQI1).
 
 ## 9.1) Reproducibility tips
 
 - Fix your **baseline** and stick to it across runs for fair comparisons between Precipitation and Streamflow.  
 - Streamflow data formats accepted are CSV or Excel.
 - Run the `analyze_correlation` method on the driver object (Precipitation, Pet, or Balance).
-- Recompute the optimal SIDI.
+- Recompute the optimal D(SPI).
 
-The `analyze_correlation` method compares drought indices (SIDI) with the streamflow standardized index (SQI1) in order to identify the temporal scale and weighting scheme that maximize their correlation.
+The `analyze_correlation` method compares drought indices (D(SPI)) with the streamflow standardized index (SQI1) in order to identify the temporal scale and weighting scheme that maximize their correlation.
 It works by testing different month-scales (K) and weighting functions applied to the SPI ensemble, then calculating the coefficient of determination (R²) against the streamflow SQI1.
 
 What it does:
 - Finds the overlapping time period between the driver and streamflow data.
-- Computes SIDI values for multiple temporal scales (K) and weighting schemes (equal, linear, geometric).
-- Evaluates the correlation (R²) between each SIDI configuration and the streamflow SQI1.
+- Computes D(SPI) values for multiple temporal scales (K) and weighting schemes (equal, linear, geometric).
+- Evaluates the correlation (R²) between each D(SPI) configuration and the streamflow SQI1.
 - Identifies the best K and weighting scheme that maximize correlation.
-- Optionally produces plots: a diagnostic scan plot at the best configuration, the scatter of that SIDI vs SQI1, the R²(K) curves (one per weighting scheme), and the effective weights of every scheme at its own optimal K.
+- Optionally produces plots: a diagnostic scan plot at the best configuration, the scatter of that D(SPI) vs SQI1, the R²(K) curves (one per weighting scheme), and the effective weights of every scheme at its own optimal K.
 - Prints, for every scheme, its optimal K, its R² there and the **mean age** of its effective weights (see §9.1.2).
 
-NOTE: This optimization task does not require that the SIDI and SQI1 time series cover the same time interval, thus facilitating analyses even for situations where the streamflow data are shorter or only partially temporally overlapped with the precipitation data.
+NOTE: This optimization task does not require that the D(SPI) and SQI1 time series cover the same time interval, thus facilitating analyses even for situations where the streamflow data are shorter or only partially temporally overlapped with the precipitation data.
 
 ```python
 import drought_scan as DS
@@ -575,7 +572,7 @@ sidi_opt    = SIDI_matrix[:, A['col_best_weight']]            # 1D vector (time,
 **Each weighting scheme has its own optimal K.** `A['best_k']` is the K of the single
 best (K, weight) pair — applying it to all five columns leaves the other four
 calibrated at a scale that is not their own. `analyze_correlation` also reports the
-optimum of every scheme, so each column of SIDI can keep its own scale:
+optimum of every scheme, so each column of D(SPI) can keep its own scale:
 
 ```python
 A['best_k_per_weight']            # ndarray (5,) — optimal K of each weighting scheme
@@ -615,12 +612,12 @@ ds.set_optimal_SIDI_seasonal(seasonal_corr, agg='custom', seasons=my_seasons, ov
 
 Each season's entry of `seasonal_corr` carries `best_k`, `col_best_weight`,
 `max_correlation`, `best_k_per_weight` (5,), `R2_matrix` (K, 5) and `sample_number`.
-With `plot=True` the method draws, one panel per season: the SIDI-vs-SQI1 scatter
+With `plot=True` the method draws, one panel per season: the D(SPI)-vs-SQI1 scatter
 of the seasonal mosaic, the bootstrap peak/cluster figure (only with `n_boot > 0`),
 and the effective weights of every scheme at its own per-season K. With
 `agg='monthly'` it draws a bar chart of the max R² per month instead.
 
-For the **gridded** seasonal SIDI, pass the same `seasonal_corr` (with its `agg`)
+For the **gridded** seasonal D(SPI), pass the same `seasonal_corr` (with its `agg`)
 straight to `spatial_sidi` — no need to commit it first:
 
 ```python
@@ -855,7 +852,7 @@ the `summary` table and drawn by `effective_weights_at_optimum` (the last figure
 #### What the figures show (with `n_boot>0`)
 
 `analyze_correlation` draws, in this order: the scan plot at the best
-configuration; the SIDI-vs-SQI1 scatter; the R²(K) curves, one per scheme, each
+configuration; the D(SPI)-vs-SQI1 scatter; the R²(K) curves, one per scheme, each
 with its per-cell percentile band; **the peak figure**; the effective weights at
 each scheme's optimal K. `analyze_correlation_seasonal` draws the per-season
 scatter, the peak figure (one panel per season) and the effective weights (one
@@ -875,13 +872,13 @@ on each, the points where resampling glued together moments that were never
 really adjacent are discarded, and what is reported is not just where the peak
 falls but how stable that choice is — an interval, not a bare point.
 
-### 9.1.3) Understanding SIDI optimization states
+### 9.1.3) Understanding D(SPI) optimization states
 
-After running `analyze_correlation` or `analyze_correlation_seasonal`, the SIDI
+After running `analyze_correlation` or `analyze_correlation_seasonal`, the D(SPI)
 can be committed to the object in two ways. `ds.SIDI` always has the same meaning
 — shape `(N, 5)`, one column per weighting scheme — what changes is how each column
 was built. `ds.calibration_mode` tells you which state the object is in:
-`None` (default SIDI), `'global'` or `'seasonal'`.
+`None` (default D(SPI)), `'global'` or `'seasonal'`.
 
 **Global calibration** (`set_optimal_SIDI`): the same K applies to all months.
 
@@ -940,7 +937,7 @@ all_schemes = ds.recalculate_SIDI_seasonal_all_schemes(S, seasons)   # (N, 5)
 
 **One calibration at a time.** The two states are mutually exclusive: committing a
 global calibration discards a previous seasonal one, and vice versa, with a printed
-note. Every method that reads the calibrated SIDI then reminds you which one it is
+note. Every method that reads the calibrated D(SPI) then reminds you which one it is
 reading, e.g.:
 
 ```
@@ -963,7 +960,7 @@ An explicit `weight_index=...` always wins. This rule is shared by `plot_scan`,
 `plot_covariates`, `gap_filling`, `export_scan_plot_csv` and `plot_spatial`.
 
 **Rule of thumb**: always call `set_optimal_SIDI` or `set_optimal_SIDI_seasonal`
-with `overwrite=True`. If you want to go back to the default SIDI,
+with `overwrite=True`. If you want to go back to the default D(SPI),
 re-initialize the object.
 
 
@@ -971,8 +968,8 @@ re-initialize the object.
 Observed streamflow time series may contain **missing values** due to monitoring gaps or sensor errors.  
 The method `gap_filling` of the `Streamflow` class allows you to fill short gaps and preserve continuity in index calculation.
 
-**Concept.** Gaps in the streamflow record are reconstructed **using the precipitation-based SIDI** that best explains SQI1.  
-You must first **calibrate the SIDI** of the driver (Precipitation, Pet or Balance) with `set_optimal_SIDI` or `set_optimal_SIDI_seasonal` (with `overwrite=True`), then pass that object to `Streamflow.gap_filling`. SQI1 is regressed on the chosen SIDI column (default: §9.1.3; pass `weight_index=` to choose) and the predictions are converted back to discharge with the exact inverse of the fitted distribution.
+**Concept.** Gaps in the streamflow record are reconstructed **using the precipitation-based D(SPI)** that best explains SQI1.  
+You must first **calibrate the D(·)** of the driver (D(SPI), D(SPETI) or D(SPEI) for Precipitation, Pet or Balance) with `set_optimal_SIDI` or `set_optimal_SIDI_seasonal` (with `overwrite=True`), then pass that object to `Streamflow.gap_filling`. SQI1 is regressed on the chosen D(SPI) column (default: §9.1.3; pass `weight_index=` to choose) and the predictions are converted back to discharge with the exact inverse of the fitted distribution.
 
 ```python
 # Assuming ds (Precipitation) and streamflow (Streamflow) are already initialized
@@ -996,7 +993,7 @@ streamflow.gap_filling(ds)
 The method `spi_sqi_corr` provides a detailed month-by-month diagnostic of how 
 drought conditions propagate into hydrological drought.
 
-While `analyze_correlation` identifies the *optimal* multi-scale SIDI configuration,
+While `analyze_correlation` identifies the *optimal* multi-scale D(SPI) configuration,
 `spi_sqi_corr` focuses on the **raw physical relationship** between:
 
 - each accumulation scale index at scale **k**,  
@@ -1025,7 +1022,7 @@ Use `spi_sqi_corr` when you need:
 - identification of **seasonally dependent response times**,  
 - insight on which time-scales dominate in specific months,  
 - comparison of catchments with different hydrological memory,  
-- validation before SIDI optimization.
+- validation before D(SPI) optimization.
 
 It is especially useful in catchments where snowmelt, reservoir regulation or 
 irrigation withdrawals create **seasonal asymmetries** between precipitation and discharge.
@@ -1070,53 +1067,21 @@ print("Shape of R² matrix:", R2.shape)   # Expected: (12, K)
 ---
 
 
-### 9.3.1) With a time lag: `spi_sqi_corr_lagged`
-
-Same month-wise R², but between the index at scale k **l months before** and SQI1:
-R²(SPI_k(t − l), SQI1(t)) for every calendar month of SQI1 and every lag
-l = 0..`max_lag`. The lag moves the *end* of the accumulation window back in time:
-it tests whether a window that closed l months earlier explains the streamflow of
-that month better than one closing in the month itself. `lag=0` reproduces
-`spi_sqi_corr` exactly.
-
-```python
-R2_lag = prec.spi_sqi_corr_lagged(streamflow, max_lag=24, lag=3, plot=True)
-R2_lag.shape          # (12, K, max_lag + 1); R2_lag[:, :, 3] is the matrix plotted
-```
-
----
-
-## 9.4) Lagged and rolling SIDI correlation
-
-**`analyze_correlation_lagged(streamflow, lag=1)`** — `analyze_correlation` with the
-SIDI leading SQI1 by `lag` months: R²(SIDI_{K,w}(t − lag), SQI1(t)) for every
-(K, weighting scheme). It measures how much predictive lead time the index offers.
-Pairs are matched through the calendar, so `lag` is exactly `lag` months; `lag=0`
-gives the same `R2_matrix` as `analyze_correlation`. Same return keys, plus `"lag"`.
-
-```python
-L = prec.analyze_correlation_lagged(streamflow, lag=2, plot=True, plot_mode='monthly')
-L['best_k'], L['col_best_weight'], L['max_correlation'], L['R2_matrix'].shape
-```
-
-**`analyze_correlation_seasonal_rolling(streamflow, agg='quarter', window_length=30, step=10)`**
-repeats the seasonal R²(K) analysis on moving windows of `window_length` years,
-shifted by `step` years, to explore the stability of the SIDI–streamflow
-relationship over time. The windows overlap: read it as a sensitivity /
-non-stationarity analysis, not as independent replicas.
-
----
-
-## 9.5) Water balance of the basin: `ds_balance`
+## 9.4) Water balance of the basin: `ds_balance`
 
 `ds_balance(streamflow)` (Precipitation only) splits the observed streamflow anomaly,
 month by month, into the part the precipitation accounts for and the part it does
 not (abstraction, reservoirs, aquifers, and model error). It **requires a
-calibrated SIDI** (§9.1.3) and returns a DataFrame indexed by month with, among
-others, `Qn` (normal discharge), `Qo` (observed), `Qa` (discharge the
-precipitation implies), `rain_share = Qa − Qn`, `divergence = Qo − Qa`
-(`rain_share + divergence == Qo − Qn` exactly), the `typical_volume` band and
-`rain_deficit_k`. See the method docstring for the full derivation.
+calibrated D(SPI)** (§9.1.3) and returns a DataFrame indexed by month with, among
+others, `Qn` (discharge expected from climatology), `Qo` (observed), `Qa`
+(discharge expected from the meteorology encoded in the D(SPI)),
+`anomaly = Qo − Qn`, `expected_anomaly = Qa − Qn` and `unexpected_anomaly =
+Qo − Qa` (`expected_anomaly + unexpected_anomaly == anomaly` exactly),
+`unexpected_anomaly_pct` (in % of `Qn`), `delivery_ratio = Qo / Qa`, the
+out-of-model residual scale `residual_sd` and `weighted_precip_anomaly_as_flow`. Discharge columns
+are in streamflow native units (typically m³/s), `weighted_precip_anomaly_as_flow` in m³/s
+(`df.attrs["units"]`). The old names `rain_share`, `divergence`, `delivery`,
+`typical_volume` and `rain_deficit_k` remain as deprecated copies until 5.0.0. See the method docstring for the full derivation.
 
 ```python
 S = prec.analyze_correlation_seasonal(streamflow, seasons=seasons, plot=False)
@@ -1133,7 +1098,7 @@ own per-season K.
 
 ---
 
-## 9.6) Benchmarks for D(SPI)
+## 9.5) Benchmarks for D(SPI)
 
 These methods (Precipitation, Pet, Balance) fit simpler or alternative models of
 SQI1 from the same driver, to measure what D(SPI) adds. All of them report **R² as
@@ -1149,7 +1114,6 @@ split and `n_boot=` for a block-bootstrap CI on their scalar results (§9.1.2).
 | `Dspi_free()` | Free OLS weights on the scales SPI_1..SPI_K → SQI1 (no lag). |
 | `benchmark_nash()` | Benchmark C: two-parameter Gamma kernel (shape n, scale τ) on SPI1 → SQI1. |
 | `benchmark_ihacres()` | Two linear reservoirs (fast/slow, mixed by α) — IHACRES routing. |
-| `analyze_convolution_irf()` | The five SIDI weighting shapes used as fixed lag kernels on SPI1 (or raw P). |
 
 **Kernel convention.** In every kernel benchmark the first ordinate multiplies the
 contemporaneous month: ŷ(t) = Σ_{j=1}^{L} h(j)·x(t − j + 1). The fit and its plot
@@ -1256,7 +1220,7 @@ but is specialized for temperature datasets.
 - **Interpretation**  
   - Provides standardized indices of temperature variability, which can be used as an independent drought driver 
     (e.g., heat stress episodes) or in conjunction with other classes.  
-  - Outputs include the usual **SPI-like set** (in this case, temperature indices), **SIDI**, and **CDN** 
+  - Outputs include the usual **SPI-like set** (in this case, temperature indices), **D(STI)**, and **CDN** 
     computed from the 1-month scale.
 
 ```python
@@ -1282,7 +1246,7 @@ print("SIDI from T:", Temp.SIDI.shape)
 ## 12) Teleindex class
 
 The `Teleindex` class is meant for **large-scale climate drivers** (e.g., Niño3.4, NAO, AO, IOD), provided as a
-single time series with a calendar. It reuses the common pipeline (SPI-like multi-scale set, **SIDI**, **CDN**),
+single time series with a calendar. It reuses the common pipeline (SPI-like multi-scale set, **D(·)**, **CDN**),
 but differs from the hydro-meteorological classes in a few key ways.
 
 - **Input handling**
@@ -1297,9 +1261,9 @@ but differs from the hydro-meteorological classes in a few key ways.
   - Set `index_name` to the specific driver (e.g., `"Niño3.4"`, `"NAO"`) for clear labeling in plots.
 
 - **Purpose and interpretation**
-  - Produces a **SPI-like multi-scale set** of the teleconnection, its **SIDI** (weighted multi-scale integration),
+  - Produces a **SPI-like multi-scale set** of the teleconnection, its **D(·)** (weighted multi-scale integration),
     and **CDN** (from the 1-month scale).
-  - Intended for **diagnostics and coupling** with basin indicators (e.g., correlation/lag analysis with SIDI from
+  - Intended for **diagnostics and coupling** with basin indicators (e.g., correlation/lag analysis with D(SPI) from
     precipitation or SQI1 from streamflow) and for **predictor design** in ML workflows.
 
 - **Practical notes**
@@ -1333,6 +1297,6 @@ index = DS.Teleindex(ts=ts, m_cal=m_cal, start_baseline_year=tb1,
 ## Further documentation
 
 - [Visualization Guide](visualization_guide.md) — plotting methods and customization options.
-- [Spatial Guide](spatial_guide.md) — gridded SPI/SIDI maps at every grid point within the basin.
+- [Spatial Guide](spatial_guide.md) — gridded SPI/D(SPI) maps at every grid point within the basin.
 - [Statistical Diagnostics](statistics_tools.md) — distribution fitting, goodness-of-fit tests, and standardization tools.
 - [Common Errors](common_errors.md) — typical errors and how to fix them.

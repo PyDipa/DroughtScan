@@ -52,14 +52,14 @@ ds = DS.Precipitation(
     basin_name='Po'  # only used for labeling/plots
 )
 
-print("Aggregated precipitation (ts):", ds.ts.shape)
-print("Monthly calendar (m_cal):", ds.m_cal[:5])
-print("SPI multi-scale set:", ds.spi_like_set.shape)
-print("SIDI (by 5 weighting scheme):", ds.SIDI.shape)
-print("CDN (cumulative SPI1 from the starting baseline year):", ds.CDN.shape)</code></pre>
+print("Shape of the aggregated precipitation (ts):", ds.ts.shape)
+print("First 5 rows of the monthly calendar (m_cal):", ds.m_cal[:5])
+print("Shape of the SPI multi-scale set (K, time):", ds.spi_like_set.shape)
+print("Shape of the SIDI (time, 5 weighting schemes):", ds.SIDI.shape)
+print("Shape of the CDN (time):", ds.CDN.shape)</code></pre>
 
 <h3 id="what-happens-here">What happens here</h3>
-<p>The library reads the NetCDF precipitation, clips/aggregates it over the basin shapefile, builds a monthly calendar (<code>m_cal</code>), and computes SPI (1–K), SIDI, and CDN over the <b>baseline</b> <code>start_baseline_year:end_baseline_year</code>.</p>
+<p>The library reads the NetCDF precipitation, clips/aggregates it over the basin shapefile, builds a monthly calendar (<code>m_cal</code>), and computes SPI (1–K), D(SPI), and CDN over the <b>baseline</b> <code>start_baseline_year:end_baseline_year</code>.</p>
 <p>You can access the data as shown in the prints. For example, <code>ds.ts</code> is the monthly precipitation time series imported and aggregated at the river basin scale, while <code>ds.CDN</code> is the Cumulative Deviation from Normal. For the full list of variables and methods explore examples and usage notes below. You can also find a full list in the <a href="https://github.com/PyDipa/DroughtScan/blob/main/README.md">README</a> file.</p>
 
 <h2 id="from-arrays">Direct arrays instead of files</h2>
@@ -91,6 +91,26 @@ ds = DS.Precipitation(
   <a class="scheda" href="index-families.html"><b>Index families</b><span>Using different index families.</span></a>
   <a class="scheda" href="classes.html"><b>The six classes</b><span>Streamflow (SQI), Pet and Balance (SPEI), Temperature, Teleindex.</span></a>
 </div>
+
+<h2 id="minimal-examples">Minimal examples</h2>
+<pre><code>import drought_scan as DS
+
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+prec_path  = 'tests/data/LAPrec1871.v1.1.nc'
+
+ds = DS.Precipitation(
+    prec_path=prec_path,
+    shape_path=shape_path,
+    start_baseline_year=1900,
+    end_baseline_year=1950,
+    basin_name='Po'  # only used for labeling/plots
+)
+
+ds.plot_scan()
+ds.plot_trends()</code></pre>
+<!--fig:scan_default--><figure class="fig"><img src="img/scan_default.png" alt="" loading="lazy"><figcaption><code>ds.plot_scan()</code> with the defaults (baseline 1900–1950).</figcaption></figure><!--/fig:scan_default-->
+<p>which show how baseline and threshold affect the scan of SPI/D(SPI)/CDN time series and the detection of drought episodes.</p>
+<p>Please see the <a href="visualization.html">Visualization Guide</a> for further details about plotting methods.</p>
 </main>
 <aside class="toc"></aside>
 </div>

@@ -1,7 +1,0 @@
-Best R2 = 0.642 (k=9, family=geodw) [SPI1 lags]
-/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:5319: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
-  plt.show(block=False)
-/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:5337: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
-  plt.show(block=False)
-/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:5337: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
-  plt.show(block=False)

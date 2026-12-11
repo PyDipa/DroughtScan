@@ -31,7 +31,7 @@ PAGES = [
     ("classes.html", "The six classes", "First steps", "Precipitation Streamflow Pet Balance Temperature Teleindex SPI SQI SPEI SPETI STI"),
     ("deficit.html", "Trends and deficit", "Analyses", "find_trends deficit mm anomaly reverse SPI volume"),
     ("calibration.html", "SIDI calibration", "Analyses", "analyze_correlation set_optimal_SIDI seasonal optimal K R2 streamflow"),
-    ("bootstrap.html", "Bootstrap uncertainty", "Analyses", "n_boot block bootstrap confidence interval CI summary mean age"),
+    ("bootstrap.html", "SIDI Calibration | Bootstrap uncertainty", "Analyses", "n_boot block bootstrap confidence interval CI summary mean age"),
     ("streamflow-tools.html", "Streamflow tools", "Analyses", "gap filling lag BFI baseflow ds_balance water balance"),
     ("benchmarks.html", "Benchmarks", "Analyses", "Nash IHACRES kernel convolution OLS"),
     ("visualization.html", "Plots", "Plots and maps", "plot figure matplotlib export csv"),

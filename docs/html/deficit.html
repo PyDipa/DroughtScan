@@ -11,7 +11,15 @@
 <nav class="wiki" aria-label="Guide"></nav>
 <main>
 <h1>Trends and deficit quantification on the CDN</h1>
-<p class="sommario">The Cumulative Deviation from Normal (<code>ds.CDN</code>) integrates the standardized anomaly over time, so it is a natural starting point to identify <b>multi-year cycles of drought or wet conditions</b> and to translate them into <b>physical water deficits / surpluses</b>.</p>
+<p class="sommario">The Cumulative Deviation from Normal (<code>ds.CDN</code>) integrates the standardized anomaly over time, so it is a natural starting point to identify <b>multi-year cycles of drying or wetting conditions</b> and to translate them into the corresponding <b>physical water deficits / surpluses</b>.</p>
+<p>Here “trend” is not meant in a statistical sense, but as the evolution of the signal over time. Whether a drying or wetting phase is relevant or still within normal variability is answered by <code>anomaly_masked</code> (see below): the anomaly is zeroed where the index stays in the near-neutral band.</p>
+
+<h2 id="cdn-start">Where the CDN starts: recalculate_CDN</h2>
+<p>By default the CDN cumulates the SPI-like index at 1-month scale from the <b>first month of the baseline</b> and is zero before it: if the series starts in 1950 and the baseline in 1960, the CDN starts in 1960. To start it from the first month of the series instead, call <code>recalculate_CDN</code>:</p>
+<pre><code>ds.recalculate_CDN(from_series_start=True)   # CDN from the first month of the series (1950)
+ds.recalculate_CDN()                         # back to the default: CDN from the baseline start (1960)</code></pre>
+<p>Only the starting month of the running sum changes; the standardization still refers to the baseline.</p>
+<div class="box attenzione"><b>recalculate_CDN overwrites ds.CDN</b><p><code>recalculate_CDN</code> <b>replaces</b> <code>ds.CDN</code> on the object: the previous series is not kept. Every method that reads <code>ds.CDN</code> afterwards uses the new one, so <code>plot_scan</code>, for example, draws the CDN from the series start. The choice is stored in <code>ds.cdn_from_series_start</code> and kept if the CDN is recomputed later (e.g. by <code>Streamflow.gap_filling</code>). You can always go back by calling <code>ds.recalculate_CDN()</code> with no argument, i.e. with the default <code>from_series_start=False</code>.</p></div>
 
 <h2 id="find-trends">Detecting trends: find_trends</h2>
 <p><code>find_trends(windows=W)</code> returns the water deficit/surplus accumulated over a moving window of <code>W</code> months, in native units, obtained from the <b>reverse SPI</b>: the SPI-like index at accumulation scale <code>W</code>, mapped back through the fitted distribution (<code>spi_to_native</code>) relative to the SPI = 0 reference. These are exactly the bars <code>plot_trends()</code> draws.</p>
@@ -41,8 +49,8 @@ print(f"Nov 2017, last {window} months: SPI{window}={R['spi'][date_idx]:.2f}, "
 <h3 id="which-window">Which window</h3>
 <p>Larger <code>W</code> filters short-term oscillations and emphasizes structural cycles. For typical basin-scale analyses, <b>W = 36–60 months</b> captures multi-annual drought / pluvial episodes that matter for water resource planning.</p>
 
-<div class="box attenzione"><b>Not a trend test</b><p>Until 2026-09 this method ran a rolling OLS regression on the CDN and reported slopes and p-values. The CDN is a cumulative sum, so those p-values were spurious by construction, and <code>plot_trends()</code> had already stopped using them. For a genuine test of a sustained wet/dry phase, use <code>utils.statistics._rolling_phase_test</code>, which tests the <b>mean of SPI-1</b> (approximately serially independent) over a window against zero.</p></div>
-<div class="box nota"><b>External variables are no longer accepted</b><p><code>find_trends(var=...)</code> used to run its regression on any array. The reverse SPI is defined only against <i>this</i> object's fitted distributions, so a foreign series has no deficit to report and the argument now raises <code>TypeError</code>. Build a DroughtScan object around that series instead, or use <code>utils.statistics._rolling_phase_test</code> for a level test on an arbitrary SPI-1-like series.</p></div>
+<div class="box attenzione"><b>Not a trend test</b><p>Until 2026-09 this method ran a rolling OLS regression on the CDN and reported slopes and p-values. The CDN is a cumulative sum, so those p-values were spurious by construction, and <code>plot_trends()</code> had already stopped using them.</p></div>
+<div class="box nota"><b>External variables are no longer accepted</b><p>Since version 4.0.0, <code>find_trends</code> no longer accepts external variables (<code>var=...</code>).</p></div>
 
 <h2 id="the-figure-plot-trends">Plot trends</h2>
 <p><code>plot_trends</code> visualizes the CDN curve together with the cumulative water deficit/surplus estimated over one or more moving windows: see <a href="visualization.html#trends-plot-trends">Plots</a>.</p>
@@ -50,6 +58,14 @@ print(f"Nov 2017, last {window} months: SPI{window}={R['spi'][date_idx]:.2f}, "
 ds.plot_trends(windows=[36, 60])          # multiple windows
 ds.plot_trends(windows=[36], show_spi=True)  # overlay the SPI series at that scale</code></pre>
 <!--fig:plot_trends--><figure class="fig"><img src="img/plot_trends.png" alt="" loading="lazy"><figcaption><code>ds.plot_trends(windows=[36], show_spi=True, year_ext=(1990, 2019), figsize=(14, 3.5))</code>.</figcaption></figure><!--/fig:plot_trends-->
+
+<h2 id="back-to-physical-units">Back to physical units</h2>
+<div class="tab"><table>
+<tr><th>Method</th><th>Description</th></tr>
+<tr><td><code>normal_values()</code></td><td>"normal" values of the climatology (index = 0, exact inverse).</td></tr>
+<tr><td><code>native_to_spi()</code> / <code>spi_to_native()</code></td><td>exact conversion between native units and the index.</td></tr>
+<tr><td><code>deficit_from_spi()</code> / <code>observed_anomaly()</code></td><td>statistical and direct physical deficit over a window.</td></tr>
+</table></div>
 
 <h2 id="two-ways-to-count-the-missing-water">Quantifying the deficit/surplus in physical units</h2>
 <p>Detecting a trend is one thing; communicating its magnitude as "X mm of missing rainfall" or "Y million m³ of missing discharge" requires conversion from standardized to physical units. Drought-Scan offers two complementary methods, both returning native units (mm for <code>Precipitation</code>, total m³ for <code>Streamflow</code>, derived units for <code>Pet</code>/<code>Balance</code>). <code>find_trends</code> / <code>plot_trends</code> express the Streamflow volume as <b>mm-equivalent</b> (m³ divided by the basin area), so it is directly comparable with precipitation:</p>
@@ -60,9 +76,9 @@ ds.plot_trends(windows=[36], show_spi=True)  # overlay the SPI series at that sc
   <p>The SPI-like index at the matching accumulation scale is converted back to native units via the calibrated inverse transform, taking SPI = 0 as reference (which by construction equals <code>normal_values()</code>). This is the method used internally by <code>plot_trends</code>. Anchors the deficit to the <b>statistical exceptionality</b> of the event, preserving symmetry between dry and wet tails in standardized space.</p>
 </div>
 <div>
-  <h4>volume_anomaly_rolling(window)</h4>
+  <h4>observed_anomaly(window)</h4>
   <p class="sotto">physical water-balance perspective</p>
-  <p>Direct summation of monthly <code>(obs − normal)</code> anomalies over the window. Returns the <b>observed physical deficit/surplus</b> — the quantity that water managers, irrigation boards, and ecological-flow assessments recognise. No statistical transformation involved.</p>
+  <p>Direct summation of observed monthly anomalies over the selected window. Each monthly anomaly is calculated as the difference between the observed value and the corresponding calendar-month normal (SPI1 = 0). The anomalies are then summed over the window without any statistical transformation, yielding the <b>cumulative physical deficit or surplus</b> relative to normal conditions.</p>
 </div>
 </div>
 <p>The two estimates correlate strongly but <b>diverge at extremes</b>, especially for precipitation, which is bounded below by zero (you cannot rain less than nothing) but unbounded above. The SPI-based method keeps the two tails balanced in standardized space; the direct sum is more honest about the physical asymmetry of the variable.</p>
@@ -72,7 +88,7 @@ ds.plot_trends(windows=[36], show_spi=True)  # overlay the SPI series at that sc
 <div class="tab"><table>
 <tr><th>Goal</th><th>Recommended method</th></tr>
 <tr><td>Reporting headline numbers in papers and outreach</td><td><code>deficit_from_spi</code></td></tr>
-<tr><td>Reservoir / water-balance accounting (real cubic metres)</td><td><code>volume_anomaly_rolling</code></td></tr>
+<tr><td>Reservoir / water-balance accounting (real cubic metres)</td><td><code>observed_anomaly</code></td></tr>
 <tr><td>Cross-basin comparison of drought severity</td><td><code>deficit_from_spi</code></td></tr>
 <tr><td>Sanity check on either method</td><td>use both, compare</td></tr>
 </table></div>
@@ -85,31 +101,31 @@ ds.plot_trends(windows=[36], show_spi=True)  # overlay the SPI series at that sc
 d_spi = ds.deficit_from_spi(window=window)
 
 # Physically-observed deficit
-d_obs = ds.volume_anomaly_rolling(window=window)
+d_obs = ds.observed_anomaly(window=window)
 
 # Peak event comparison
 import numpy as np
 idx = np.nanargmin(d_spi)
 print(f"At {ds.m_cal[idx]} over the last {window} months:")
-print(f"  deficit_from_spi:        {d_spi[idx]:.3e}")
-print(f"  volume_anomaly_rolling:  {d_obs[idx]:.3e}")</code></pre></div>
+print(f"  deficit_from_spi:        {d_spi[idx]:.2f} mm")
+print(f"  observed_anomaly:        {d_obs[idx]:.2f} mm")</code></pre></div>
 <!--fig:peak_comparison--><pre class="uscita"><code>At [   4 2007] over the last 36 months:
-  deficit_from_spi:        -7.785e+02
-  volume_anomaly_rolling:  -4.561e+02</code></pre><!--/fig:peak_comparison-->
+  deficit_from_spi:        -778.51 mm
+  observed_anomaly:        -456.07 mm</code></pre><!--/fig:peak_comparison-->
 
-<div class="box nota"><b>Note on hydrological regimes</b><p>divergences between the two methods, and between the deficit of precipitation and the deficit of streamflow, often carry interpretive value. A streamflow deficit much larger than the corresponding precipitation deficit may signal <b>destocking from cryospheric or groundwater reservoirs</b> (glaciers, snowpack, aquifers); a streamflow deficit much smaller may signal <b>buffering by lake regulation or reservoir operation</b>. These contrasts are valuable diagnostic information, not artefacts.</p></div>
+<div class="box nota"><b>Note on hydrological regimes</b><p>divergences between the two methods, and between the deficit of precipitation and the deficit of streamflow, often carry interpretive value. A streamflow deficit much larger than the corresponding precipitation deficit may signal <b>destocking from cryospheric or groundwater reservoirs</b> (glaciers, snowpack, aquifers); a streamflow deficit much smaller may signal <b>buffering by lake regulation or reservoir operation</b>. Such contrasts can be useful diagnostic clues, but they should be interpreted with caution: they may also reflect data errors, measurement uncertainty or noise, and need to be checked against independent information before being attributed to a physical process.</p></div>
 
 <h2 id="from-index-to-physical-units">Equivalent precipitation for a target SPI</h2>
 <p><code>normal_values()</code> returns precipitation amounts equivalent to SPI=0. Use <code>spi_to_native()</code> to convert any SPI value to precipitation.</p>
 <pre><code>print("Normal precipitation values:", ds.normal_values())
 
 equivalent_precipitation = ds.spi_to_native(-1.5, month_scale=18, ref_month=3)
-print(f"Equivalent precipitation for SPI18=-1.5 in March: {equivalent_precipitation}")
+print(f"Equivalent precipitation for SPI18=-1.5 in March: {equivalent_precipitation:.2f} mm")
 
 # and the other direction
-print(ds.native_to_spi(1000.0, month_scale=18, ref_month=3))</code></pre>
-<!--fig:equivalent--><pre class="uscita"><code>Equivalent precipitation for SPI18=-1.5 in March: 1213.4196653719177
--3.0776384087005355</code></pre><!--/fig:equivalent-->
+print(f"SPI18 for 1000 mm in March: {ds.native_to_spi(1000.0, month_scale=18, ref_month=3):.2f}")</code></pre>
+<!--fig:equivalent--><pre class="uscita"><code>Equivalent precipitation for SPI18=-1.5 in March: 1213.42 mm
+SPI18 for 1000 mm in March: -3.08</code></pre><!--/fig:equivalent-->
 <p><code>spi_to_native</code> / <code>native_to_spi</code> invert the fitted distribution exactly:</p>
 <div class="tab"><table>
 <tr><th>Method</th><th>Exact inverse</th></tr>
@@ -118,7 +134,6 @@ print(ds.native_to_spi(1000.0, month_scale=18, ref_month=3))</code></pre>
 <tr><td><code>f_kde</code></td><td>the KDE cumulative</td></tr>
 <tr><td><code>f_zscore</code></td><td>mean+std</td></tr>
 </table></div>
-<div class="box attenzione"><b>Deprecated: c2r_index</b><p><code>ds.c2r_index</code> holds a degree-3 polynomial approximation of the same mapping, evaluated with <code>np.polyval</code>. It is kept for backward compatibility only and is not used by any live computation (except the obsolete <code>severe_events_old</code>): its error is non-trivial in the distribution tails, and it does not represent the point mass at zero at all. Do not use it for new code.</p></div>
 </main>
 <aside class="toc"></aside>
 </div>

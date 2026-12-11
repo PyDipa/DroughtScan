@@ -14,12 +14,10 @@
 
 <h2 id="which-tool-for-which-question">Which tool for which question</h2>
 <div class="tab nuovo"><table>
-<tr><th>Question</th><th>Method</th><th>Calibrated SIDI needed</th></tr>
+<tr><th>Question</th><th>Method</th><th>Calibrated D(SPI) needed</th></tr>
 <tr><td>Which scales drive streamflow in each calendar month?</td><td><a href="#month-by-month-spi-sqi-corr"><code>spi_sqi_corr</code></a></td><td class="c no">no</td></tr>
-<tr><td>Does a window that closed some months earlier explain it better?</td><td><a href="#with-a-lag-spi-sqi-corr-lagged"><code>spi_sqi_corr_lagged</code></a></td><td class="c no">no</td></tr>
-<tr><td>How much lead time does the SIDI offer?</td><td><a href="#lead-time-analyze-correlation-lagged"><code>analyze_correlation_lagged</code></a></td><td class="c no">no</td></tr>
-<tr><td>Is the link stable over time?</td><td><a href="#stability-over-time"><code>analyze_correlation_seasonal_rolling</code></a></td><td class="c no">no</td></tr>
-<tr><td>How do I fill the gaps in the discharge record?</td><td><a href="#gap-filling"><code>Streamflow.gap_filling</code></a></td><td class="c si">yes</td></tr>
+<tr><td>Which K and weighting scheme of the D(SPI) best explain streamflow (whole year or by season)?</td><td><a href="calibration.html#analyze-correlation"><code>analyze_correlation</code></a>, <a href="calibration.html#seasonal-calibration"><code>analyze_correlation_seasonal</code></a></td><td class="c no">no</td></tr>
+<tr><td>How do I fill the gaps in the discharge record after calibration?</td><td><a href="#gap-filling"><code>Streamflow.gap_filling</code></a></td><td class="c si">yes</td></tr>
 <tr><td>How much of the discharge anomaly does the precipitation account for?</td><td><a href="#water-balance-of-the-basin"><code>ds_balance</code></a></td><td class="c si">yes</td></tr>
 <tr><td>How much of the flow is baseflow?</td><td><a href="#baseflow-index"><code>Streamflow.BFI</code></a></td><td class="c no">no</td></tr>
 <tr><td>How do annual streamflow and its driver compare?</td><td><a href="#annual-comparison"><code>Streamflow.plot_annual_ts</code></a></td><td class="c no">no</td></tr>
@@ -27,7 +25,7 @@
 
 <h2 id="month-by-month-spi-sqi-corr">Month-wise SPIₖ–SQI₁ Correlation (spi_sqi_corr)</h2>
 <p>The method <code>spi_sqi_corr</code> provides a detailed month-by-month diagnostic of how drought conditions propagate into hydrological drought.</p>
-<p>While <code>analyze_correlation</code> identifies the <i>optimal</i> multi-scale SIDI configuration, <code>spi_sqi_corr</code> focuses on the <b>raw physical relationship</b> between each accumulation scale index at scale <b>k</b> and the streamflow one-month index <b>SQI₁</b>, across the <b>12 calendar months</b>.</p>
+<p>While <code>analyze_correlation</code> identifies the <i>optimal</i> multi-scale D(SPI) configuration, <code>spi_sqi_corr</code> focuses on the <b>raw physical relationship</b> between each accumulation scale index at scale <b>k</b> and the streamflow one-month index <b>SQI₁</b>, across the <b>12 calendar months</b>.</p>
 <p>This allows the user to quantify seasonal differences in drought propagation and identify which time-scales are most influential for river discharge in each month.</p>
 
 <h3 id="what-the-method-computes">What the method computes</h3>
@@ -45,7 +43,7 @@
   <li>identification of <b>seasonally dependent response times</b>,</li>
   <li>insight on which time-scales dominate in specific months,</li>
   <li>comparison of catchments with different hydrological memory,</li>
-  <li>validation before SIDI optimization.</li>
+  <li>validation before D(SPI) optimization.</li>
 </ul>
 <p>It is especially useful in catchments where snowmelt, reservoir regulation or irrigation withdrawals create <b>seasonal asymmetries</b> between precipitation and discharge.</p>
 <div class="box nota"><b>Note</b><p><code>spi_sqi_corr</code> is available on <code>Precipitation</code>, <code>Pet</code>, and <code>Balance</code> objects. The method name is the same for all classes.</p></div>
@@ -83,37 +81,10 @@ R2, suggested_seasons = prec.spi_sqi_corr(streamflow, plot=True)
 print("Shape of R² matrix:", R2.shape)   # Expected: (12, K)</code></pre></div>
 <!--fig:spi_sqi_corr--><pre class="uscita"><code>Shape of R² matrix: (12, 36)</code></pre>
 <figure class="fig"><img src="img/spi_sqi_corr.png" alt="" loading="lazy"><figcaption><code>prec.spi_sqi_corr(streamflow, plot=True)</code>.</figcaption></figure><!--/fig:spi_sqi_corr-->
-<div class="nuovo"><p>The same matrix as 12 curves of R² against scale:</p>
-<pre><code>prec.spi_sqi_corr_curves(streamflow)</code></pre></div>
-
-<h3 id="with-a-lag-spi-sqi-corr-lagged">With a time lag: spi_sqi_corr_lagged</h3>
-<p>Same month-wise R², but between the index at scale k <b>l months before</b> and SQI1: R²(SPI_k(t − l), SQI1(t)) for every calendar month of SQI1 and every lag l = 0..<code>max_lag</code>. The lag moves the <i>end</i> of the accumulation window back in time: it tests whether a window that closed l months earlier explains the streamflow of that month better than one closing in the month itself. <code>lag=0</code> reproduces <code>spi_sqi_corr</code> exactly.</p>
-<pre><code>R2_lag = prec.spi_sqi_corr_lagged(streamflow, max_lag=24, lag=3, plot=True)
-R2_lag.shape          # (12, K, max_lag + 1); R2_lag[:, :, 3] is the matrix plotted</code></pre>
-<!--fig:spi_sqi_corr_lagged--><pre class="uscita"><code>(12, 36, 25)</code></pre>
-<p class="didascalia"><code>prec.spi_sqi_corr_lagged(streamflow, max_lag=24, lag=3, plot=True)</code>.</p><!--/fig:spi_sqi_corr_lagged-->
-
-<h2 id="lead-time-analyze-correlation-lagged">Lagged SIDI correlation: analyze_correlation_lagged</h2>
-<p><b><code>analyze_correlation_lagged(streamflow, lag=1)</code></b> — <code>analyze_correlation</code> with the SIDI leading SQI1 by <code>lag</code> months: R²(SIDI_{K,w}(t − lag), SQI1(t)) for every (K, weighting scheme). It measures how much predictive lead time the index offers. Pairs are matched through the calendar, so <code>lag</code> is exactly <code>lag</code> months; <code>lag=0</code> gives the same <code>R2_matrix</code> as <code>analyze_correlation</code>. Same return keys, plus <code>"lag"</code>.</p>
-<pre><code>L = prec.analyze_correlation_lagged(streamflow, lag=2, plot=True, plot_mode='monthly')
-L['best_k'], L['col_best_weight'], L['max_correlation'], L['R2_matrix'].shape</code></pre>
-<!--fig:corr_lagged--><pre class="uscita"><code>13 2 0.156297138842824 (36, 5)</code></pre>
-<p class="didascalia"><code>prec.analyze_correlation_lagged(streamflow, lag=2, plot=True, plot_mode='monthly')</code>.</p><!--/fig:corr_lagged-->
-
-<h2 id="stability-over-time">Rolling SIDI correlation: analyze_correlation_seasonal_rolling</h2>
-<p><b><code>analyze_correlation_seasonal_rolling(streamflow, agg='quarter', window_length=30, step=10)</code></b> repeats the seasonal R²(K) analysis on moving windows of <code>window_length</code> years, shifted by <code>step</code> years, to explore the stability of the SIDI–streamflow relationship over time. The windows overlap: read it as a sensitivity / non-stationarity analysis, not as independent replicas.</p>
-<div class="tab nuovo"><table>
-<tr><th>Argument</th><th>Default</th><th>Meaning</th></tr>
-<tr><td><code>agg</code>, <code>seasons</code></td><td><code>'quarter'</code></td><td>as in <a href="calibration.html#seasonal-calibration">seasonal calibration</a></td></tr>
-<tr><td><code>window_length</code></td><td><code>30</code></td><td>years per window</td></tr>
-<tr><td><code>step</code></td><td><code>10</code></td><td>years between window starts</td></tr>
-<tr><td><code>min_coverage</code></td><td><code>20</code></td><td>minimum years of data for a window to be used; windows stop at the first one below it</td></tr>
-</table></div>
-<!--fig:rolling--><figure class="fig"><img src="img/rolling.png" alt="" loading="lazy"><figcaption><code>analyze_correlation_seasonal_rolling(streamflow, agg='quarter', window_length=30, step=10)</code>.</figcaption></figure><!--/fig:rolling-->
 
 <h2 id="gap-filling">Streamflow Gap Filling</h2>
 <p>Observed streamflow time series may contain <b>missing values</b> due to monitoring gaps or sensor errors. The method <code>gap_filling</code> of the <code>Streamflow</code> class allows you to fill short gaps and preserve continuity in index calculation.</p>
-<p><b>Concept.</b> Gaps in the streamflow record are reconstructed <b>using the precipitation-based SIDI</b> that best explains SQI1. You must first <b>calibrate the SIDI</b> of the driver (Precipitation, Pet or Balance) with <code>set_optimal_SIDI</code> or <code>set_optimal_SIDI_seasonal</code> (with <code>overwrite=True</code>), then pass that object to <code>Streamflow.gap_filling</code>. SQI1 is regressed on the chosen SIDI column (default: <a href="calibration.html#which-column-is-read-by-default">which column is read by default</a>; pass <code>weight_index=</code> to choose) and the predictions are converted back to discharge with the exact inverse of the fitted distribution.</p>
+<p><b>Concept.</b> Gaps in the streamflow record are reconstructed <b>using the precipitation-based D(SPI)</b> that best explains SQI1. You must first <b>calibrate the D(·)</b> of the driver (D(SPI), D(SPETI) or D(SPEI) for Precipitation, Pet or Balance) with <code>set_optimal_SIDI</code> or <code>set_optimal_SIDI_seasonal</code> (with <code>overwrite=True</code>), then pass that object to <code>Streamflow.gap_filling</code>. SQI1 is regressed on the chosen D(SPI) column (default: <a href="calibration.html#which-column-is-read-by-default">which column is read by default</a>; pass <code>weight_index=</code> to choose) and the predictions are converted back to discharge with the exact inverse of the fitted distribution.</p>
 <pre><code># Assuming ds (Precipitation) and streamflow (Streamflow) are already initialized
 # and A holds the results from analyze_correlation:
 
@@ -133,42 +104,52 @@ Note: SIDI calibrated GLOBALLY (set_optimal_SIDI): K=16; default column weight_i
 Gap filling completed. 1 values updated.</code></pre><!--/fig:gap_filling-->
 
 <h2 id="water-balance-of-the-basin">Water balance of the basin: ds_balance</h2>
-<p><code>ds_balance(streamflow)</code> (Precipitation only) splits the observed streamflow anomaly, month by month, into the part the precipitation accounts for and the part it does not (abstraction, reservoirs, aquifers, and model error). It <b>requires a calibrated SIDI</b> (see <a href="calibration.html#the-calibration-states">SIDI calibration</a>) and returns a DataFrame indexed by month with, among others, <code>Qn</code> (normal discharge), <code>Qo</code> (observed), <code>Qa</code> (discharge the precipitation implies), <code>rain_share = Qa − Qn</code>, <code>divergence = Qo − Qa</code> (<code>rain_share + divergence == Qo − Qn</code> exactly), the <code>typical_volume</code> band and <code>rain_deficit_k</code>. See the method docstring for the full derivation.</p>
+<p><code>ds_balance(streamflow)</code> (Precipitation only) splits the observed streamflow anomaly, month by month, into the part the precipitation accounts for and the part it does not (abstraction, reservoirs, aquifers, and model error). It <b>requires a calibrated D(SPI)</b> (see <a href="calibration.html#the-calibration-states">D(SPI) calibration</a>) and returns a DataFrame indexed by month with, among others, <code>Qn</code> (discharge expected from climatology), <code>Qo</code> (observed), <code>Qa</code> (discharge expected from the meteorology encoded in the D(SPI)), <code>anomaly = Qo − Qn</code>, <code>expected_anomaly = Qa − Qn</code> and <code>unexpected_anomaly = Qo − Qa</code> (<code>expected_anomaly + unexpected_anomaly == anomaly</code> exactly), the unexpected anomaly in percent of <code>Qn</code>, <code>delivery_ratio = Qo / Qa</code>, the out-of-model residual scale <code>residual_sd</code> and <code>weighted_precip_anomaly_as_flow</code>. See the method docstring for the full derivation.</p>
 <pre><code>S = prec.analyze_correlation_seasonal(streamflow, seasons=seasons, plot=False)
 prec.set_optimal_SIDI_seasonal(S, seasons=seasons, overwrite=True)
 df = prec.ds_balance(streamflow)                    # weight_index=0 (ew) by default
 df = prec.ds_balance(streamflow, weight_index=2)    # another scheme
 balances = prec.ds_balance_all_schemes(streamflow)  # {scheme label: DataFrame}</code></pre>
-<!--fig:ds_balance--><pre class="uscita"><code>            month  year season     k     r       Qn       Qo  anomaly       Qa  rain_share  divergence  typical_volume  delivery  rain_deficit_k
-2019-07-01      7  2019    JJA  24.0  0.79   676.62   465.47  -211.14   600.32      -76.30     -134.85          133.49      0.78          -70.97
-2019-08-01      8  2019    JJA  24.0  0.79   582.21   397.83  -184.38   577.29       -4.91     -179.46          115.61      0.69           48.91
-2019-09-01      9  2019    SON  14.0  0.89   858.11   623.94  -234.17   693.21     -164.90      -69.27          137.91      0.90         -276.22
-2019-10-01     10  2019    SON  14.0  0.89  1078.43  1257.13   178.70  1147.46       69.03      109.67          348.86      1.10          285.67
-2019-11-01     11  2019    SON  14.0  0.89   835.28  2504.47  1669.19  2824.95     1989.68     -320.49          729.15      0.89         2607.47
-2019-12-01     12  2019    DJF  15.0  0.82   670.80  1853.03  1182.22  1388.64      717.84      464.38          245.28      1.33         1805.05</code></pre>
-<p class="didascalia">The last six rows of <code>df = prec.ds_balance(streamflow, weight_index=2)</code> (<code>df.tail(6)</code>).</p><!--/fig:ds_balance-->
+<!--fig:ds_balance--><pre class="uscita"><code>            month  year season     k     r       Qn       Qo  anomaly       Qa  expected_anomaly  unexpected_anomaly  unexpected_anomaly_pct  delivery_ratio  residual_sd  \
+2019-07-01      7  2019    JJA  24.0  0.79   676.62   465.47  -211.14   600.32            -76.30             -134.85                  -19.93            0.78       133.49   
+2019-08-01      8  2019    JJA  24.0  0.79   582.21   397.83  -184.38   577.29             -4.91             -179.46                  -30.82            0.69       115.61   
+2019-09-01      9  2019    SON  14.0  0.89   858.11   623.94  -234.17   693.21           -164.90              -69.27                   -8.07            0.90       137.91   
+2019-10-01     10  2019    SON  14.0  0.89  1078.43  1257.13   178.70  1147.46             69.03              109.67                   10.17            1.10       348.86   
+2019-11-01     11  2019    SON  14.0  0.89   835.28  2504.47  1669.19  2824.95           1989.68             -320.49                  -38.37            0.89       729.15   
+2019-12-01     12  2019    DJF  15.0  0.82   670.80  1853.03  1182.22  1388.64            717.84              464.38                   69.23            1.33       245.28   
+
+            weighted_precip_anomaly_as_flow  
+2019-07-01                           -70.97  
+2019-08-01                            48.91  
+2019-09-01                          -276.22  
+2019-10-01                           285.67  
+2019-11-01                          2607.47  
+2019-12-01                          1805.05  </code></pre>
+<p class="didascalia">The last six rows of <code>df = prec.ds_balance(streamflow, weight_index=2)</code> (<code>df.tail(6)</code>, deprecated columns dropped). Discharge columns in streamflow native units (m³/s here), <code>unexpected_anomaly_pct</code> in % of <code>Qn</code>, <code>rain_deficit_k</code> in m³/s, <code>r</code> and <code>delivery_ratio</code> dimensionless.</p><!--/fig:ds_balance-->
 <div class="tab"><table>
-<tr><th>Column</th><th>Meaning</th></tr>
-<tr class="nuovo"><td><code>month</code>, <code>year</code></td><td>calendar position</td></tr>
-<tr class="nuovo"><td><code>season</code>, <code>k</code></td><td>season of the month and its accumulation scale</td></tr>
-<tr class="nuovo"><td><code>r</code></td><td>that season's correlation, measured on the baseline</td></tr>
-<tr><td><code>Qn</code></td><td>normal discharge</td></tr>
-<tr><td><code>Qo</code></td><td>observed</td></tr>
-<tr class="nuovo"><td><code>anomaly</code></td><td><code>Qo − Qn</code></td></tr>
-<tr><td><code>Qa</code></td><td>discharge the precipitation implies</td></tr>
-<tr><td><code>rain_share</code></td><td><code>Qa − Qn</code></td></tr>
-<tr><td><code>divergence</code></td><td><code>Qo − Qa</code></td></tr>
-<tr><td><code>typical_volume</code></td><td>band</td></tr>
-<tr class="nuovo"><td><code>delivery</code></td><td><code>Qo / Qa</code></td></tr>
-<tr><td><code>rain_deficit_k</code></td><td>see the method docstring</td></tr>
+<tr><th>Column</th><th>Meaning</th><th>Units</th></tr>
+<tr class="nuovo"><td><code>month</code>, <code>year</code></td><td>calendar position</td><td>–</td></tr>
+<tr class="nuovo"><td><code>season</code>, <code>k</code></td><td>season of the month and its accumulation scale</td><td><code>k</code> in months</td></tr>
+<tr class="nuovo"><td><code>r</code></td><td>that season's Pearson correlation coefficient between SQI1 and the calibrated D(SPI), measured on the baseline <b>with its sign</b> (not R²)</td><td>dimensionless</td></tr>
+<tr><td><code>Qn</code></td><td>discharge expected from climatology (the value at SQI1 = 0)</td><td>streamflow native units (typically m³/s)</td></tr>
+<tr><td><code>Qo</code></td><td>observed discharge</td><td>streamflow native units (typically m³/s)</td></tr>
+<tr><td><code>anomaly</code></td><td><code>Qo − Qn</code>: the anomaly, observed discharge versus the climatological norm</td><td>streamflow native units (typically m³/s)</td></tr>
+<tr><td><code>Qa</code></td><td>discharge expected from the meteorology encoded in the D(SPI) (<code>r × SIDI</code>, back-transformed)</td><td>streamflow native units (typically m³/s)</td></tr>
+<tr><td><code>expected_anomaly</code></td><td><code>Qa − Qn</code>: the anomaly expected from the meteorology encoded in the D(SPI)</td><td>streamflow native units (typically m³/s)</td></tr>
+<tr><td><code>unexpected_anomaly</code></td><td><code>Qo − Qa</code>: the part of the anomaly not explained by the meteorology encoded in the D(SPI). Assuming an unbiased model it is 0 when the anomaly is entirely meteorological</td><td>streamflow native units (typically m³/s)</td></tr>
+<tr><td><code>unexpected_anomaly_pct</code></td><td><code>100 × (Qo − Qa) / Qn</code>: the unexpected anomaly in percent of the discharge expected from climatology</td><td>% of <code>Qn</code></td></tr>
+<tr><td><code>delivery_ratio</code></td><td><code>Qo / Qa</code>: how much the basin returns of what the D(SPI) implies; 1 = as expected, below 1 less water than expected, above 1 more (not bounded by 1)</td><td>dimensionless</td></tr>
+<tr class="nuovo"><td><code>residual_sd</code></td><td>typical size of the out-of-model residual: one standard deviation <code>√(1 − r²)</code> of what the D(SPI) does not explain, converted to discharge. An <code>unexpected_anomaly</code> smaller than it is within ordinary noise; it also absorbs measurement and model error, so read it as an upper bound on the non-meteorological signal</td><td>streamflow native units (typically m³/s)</td></tr>
+<tr class="nuovo"><td><code>weighted_precip_anomaly_as_flow</code></td><td>precipitation deficit accumulated over the k months of the season's scale with the same weights as the D(SPI), expressed as the mean discharge that would carry the same volume over those months</td><td>m³/s, from prec native units (typically mm) and the basin area in km²</td></tr>
 </table></div>
 <div class="box nota"><b>Default weight_index=0</b><p><code>ds_balance</code> defaults to <b><code>weight_index=0</code></b> whatever the calibration, and prints a reminder: no scheme is optimal in every season, so the choice is left explicit. <code>ds_balance_all_schemes</code> computes the balance for all five schemes, each with its own per-season K.</p></div>
 
 <h2 id="baseflow-index">Baseflow Index (Streamflow only)</h2>
+<p>In hydrology, <b>baseflow</b> is the slowly varying part of streamflow sustained between rain events, mainly by groundwater and other delayed stores (lakes, snowmelt); the rest is <b>quickflow</b>, the fast response to rainfall. The <b>Baseflow Index (BFI)</b> is the ratio of baseflow volume to total streamflow volume over the record, between 0 and 1: values close to 1 indicate a basin dominated by slow, storage-fed flow; values close to 0 a flashy basin that responds quickly to rain.</p>
 <p>The method <code>BFI</code> computes the Baseflow Index using the Institute of Hydrology method (Gustard et al., 1992). Requires <b>daily</b> streamflow data: the daily series is re-read from the file, so the <code>Streamflow</code> object must be built with <code>data_path</code> (an object built from monthly <code>ts</code>/<code>m_cal</code> raises a clear error).</p>
 <pre><code>bfi, baseflow = streamflow.BFI(block_size=5, plot=True)
-print(f"Baseflow Index: {bfi:.3f}")</code></pre>
-<!--fig:bfi--><pre class="uscita"><code>Baseflow Index: 0.708</code></pre>
+print(f"Baseflow Index: {bfi:.2f}")</code></pre>
+<!--fig:bfi--><pre class="uscita"><code>Baseflow Index: 0.71</code></pre>
 <figure class="fig"><img src="img/bfi.png" alt="" loading="lazy"><figcaption><code>streamflow.BFI(block_size=5, plot=True)</code>.</figcaption></figure><!--/fig:bfi-->
 
 <h2 id="annual-comparison">Annual time series comparison (Streamflow only)</h2>

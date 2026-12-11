@@ -12,17 +12,25 @@
 <main>
 <h1>Drought Scan</h1>
 <p class="sommario"><b>Drought Scan</b> is a Python library implementing a multi-temporal and basin-scale approach for drought analysis. It is designed to provide advanced tools for evaluating drought severity and trends at the river basin scale by integrating meteorological and hydrological data.</p>
-<p>The methodology is described in the article: <i>Building a framework for a synoptic overview of drought</i> (<a href="https://www.sciencedirect.com/science/article/pii/S0048969724081063">Read the article</a>), and is continuously developed within the activities of Drought Central (<a href="https://droughtcentral.it">DroughtCentral</a>).</p>
+<p>The methodology is described in the articles:</p>
+<ul>
+  <li><i>Building a framework for a synoptic overview of drought</i> (<a href="https://www.sciencedirect.com/science/article/pii/S0048969724081063">Read the article</a>);</li>
+  <li><i>Diagnosing catchment hydrological memory in the Po, Arno, Ticino and Adda basins (north-central Italy) through a multi-scale standardized drought index</i> (2026; <a href="https://www.sciencedirect.com/science/article/pii/S2214581826010797">Read the article</a>);</li>
+</ul>
+<p>and is continuously developed within the activities of Drought Central (<a href="https://droughtcentral.it">DroughtCentral</a>).</p>
+
+<h2 id="spi-like">What “SPI-like” means</h2>
+<p>Throughout this guide, an <b>SPI-like</b> index is any standardized index built the same way as the Standardized Precipitation Index (SPI): the monthly series is accumulated over 1 to K months; for each time scale and each calendar month, the values are fitted to a probability distribution; the resulting probabilities are expressed as values of a standard normal (mean 0, standard deviation 1). Applied to streamflow, the same procedure gives the SQI; to potential evapotranspiration, the SPETI; to the water balance P − PET, the SPEI; to temperature, the STI.</p>
 
 <h2 id="key-features">Key Features</h2>
 <ul>
   <li>Calculation of standardized drought indices (e.g., SPI, SQI, SPEI, SPETI, STI) via parametric (zero-inflated Gamma, Pearson III, z-score) or non-parametric (KDE) methods — or your own, registered once.</li>
-  <li>Integration of precipitation, streamflow, PET, temperature, and teleconnection data for basin-level analysis.</li>
+  <li>Statistical diagnostics for the standardization: distribution selection and goodness-of-fit evaluation.</li>
+  <li>Integration of precipitation, streamflow, potential evapotranspiration, temperature, and teleconnection data for basin-level analysis.</li>
   <li>Multi-temporal scales for flexibility in drought assessment.</li>
-  <li>Calibration of the multi-scale index (SIDI) against streamflow, global or seasonal, with block-bootstrap confidence intervals.</li>
-  <li>Benchmarks of the integrated index against linear and parametric rainfall–runoff kernels.</li>
-  <li>Spatial extension: gridded SPI-like/SIDI maps at every grid point within the basin.</li>
-  <li>Statistical diagnostics for distribution selection and goodness-of-fit evaluation.</li>
+  <li>Calibration of the standardized integrated multi-scale drought index (<b>D(SPI)</b> in the papers; <b>D(·)</b> of the corresponding index for the other families, e.g. D(SPEI); <code>SIDI</code> in the library code) against streamflow, global or seasonal, with block-bootstrap confidence intervals.</li>
+  <li>Benchmarks of the integrated index against well-established rainfall–runoff models: linear convolution kernels, the Nash cascade (Gamma unit hydrograph) and IHACRES.</li>
+  <li>Spatial extension: gridded SPI-like/D(SPI) maps at every grid point within the basin.</li>
   <li>Visualization tools for drought monitoring, deficit quantification, and seasonal analysis.</li>
 </ul>
 
@@ -42,25 +50,18 @@ pip install .</code></pre>
 
 <h2 id="where-to-start">Where to start</h2>
 <div class="schede">
-  <a class="scheda" href="concepts.html"><b>Core concepts</b><span>What Drought-Scan does, core attributes, weighting schemes.</span></a>
   <a class="scheda" href="getting-started.html"><b>Getting started</b><span>How to initialize and use DroughtScan objects.</span></a>
+  <a class="scheda" href="concepts.html"><b>Core concepts</b><span>What Drought-Scan does, indices, classes, core attributes.</span></a>
   <a class="scheda" href="parameters.html"><b>Key parameters</b><span>Key parameters (and how to choose them).</span></a>
+  <a class="scheda" href="index-families.html"><b>Index families</b><span>Standardization methods, how to switch them, and your own.</span></a>
   <a class="scheda" href="deficit.html"><b>Trends and deficit</b><span>Trends and deficit quantification on the CDN.</span></a>
-  <a class="scheda" href="calibration.html"><b>SIDI calibration</b><span>Calibration of the multi-scale index (SIDI) against streamflow.</span></a>
+  <a class="scheda" href="calibration.html"><b>D(SPI) calibration</b><span>Calibration of the multi-scale index (D(SPI)) against streamflow.</span></a>
   <a class="scheda" href="visualization.html"><b>Plots</b><span>Plotting methods and customization.</span></a>
-  <a class="scheda" href="spatial.html"><b>Maps</b><span>Gridded SPI-like/SIDI maps and their native-unit reverse.</span></a>
+  <a class="scheda" href="spatial.html"><b>Maps</b><span>Gridded SPI-like/D(SPI) maps and their native-unit reverse.</span></a>
   <a class="scheda" href="statistics.html"><b>Statistical diagnostics</b><span>Distribution fitting and standardization tools.</span></a>
   <a class="scheda" href="common-errors.html"><b>Common errors</b><span>Troubleshooting guide.</span></a>
 </div>
 
-<h2 id="how-to-use-this-guide">How to use this guide</h2>
-<ul class="nuovo">
-  <li><b>Search</b>: the box at the top left searches page titles, section headings and method names across the whole guide. Press <kbd>/</kbd> to jump into it, the arrow keys to choose, <kbd>Enter</kbd> to open.</li>
-  <li><b>On this page</b>: on the right, the outline of the page you are reading. Click a heading to get a link to it.</li>
-  <li><b>Examples</b>: every code block has a <i>Copy</i> button. Dashed blocks show what Python prints.</li>
-</ul>
-<p>The same content is available as Markdown in <a href="https://github.com/PyDipa/DroughtScan/tree/main/docs">docs</a>.</p>
-<p class="nuovo-leg nuovo">Review aid: blocks marked like this one have no source in the Markdown guides or in the README.</p>
 </main>
 <aside class="toc"></aside>
 </div>

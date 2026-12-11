@@ -126,18 +126,43 @@ def s_peak_comparison():
     ds = obj("ds")
     window = 36
     d_spi = ds.deficit_from_spi(window=window)
-    d_obs = ds.volume_anomaly_rolling(window=window)
+    d_obs = ds.observed_anomaly(window=window)
     idx = np.nanargmin(d_spi)
     print(f"At {ds.m_cal[idx]} over the last {window} months:")
-    print(f"  deficit_from_spi:        {d_spi[idx]:.3e}")
-    print(f"  volume_anomaly_rolling:  {d_obs[idx]:.3e}")
+    print(f"  deficit_from_spi:        {d_spi[idx]:.2f} mm")
+    print(f"  observed_anomaly:        {d_obs[idx]:.2f} mm")
 
 
 def s_equivalent():
     ds = obj("ds")
     equivalent_precipitation = ds.spi_to_native(-1.5, month_scale=18, ref_month=3)
-    print(f"Equivalent precipitation for SPI18=-1.5 in March: {equivalent_precipitation}")
-    print(ds.native_to_spi(1000.0, month_scale=18, ref_month=3))
+    print(f"Equivalent precipitation for SPI18=-1.5 in March: {equivalent_precipitation:.2f} mm")
+    print(f"SPI18 for 1000 mm in March: {ds.native_to_spi(1000.0, month_scale=18, ref_month=3):.2f}")
+
+
+def s_weight_families():
+    from drought_scan.utils.drought_indices import plot_weight_families, effective_month_weights
+    fig, axs = plt.subplots(1, 2, figsize=(14, 4.5))
+    plot_weight_families(K=36, ax=axs[0])
+    effective_month_weights(K=36, ax=axs[1])
+
+
+def s_custom_method():
+    from drought_scan.utils.drought_indices import register_standardization
+    def f_custom(*args, **kwargs):
+        return f_zscore(*args, **kwargs)
+    register_standardization(f_custom,
+                             to_index=lambda x, p: (x - p[0]) / p[1],
+                             to_native=lambda z, p: z * p[1] + p[0],
+                             n_fit_params=2, n_c2r=2)
+    with redirect_stdout(io.StringIO()):
+        ds = DS.Precipitation(prec_path=prec_path, shape_path=shape_path,
+                              start_baseline_year=1981, end_baseline_year=2010,
+                              basin_name='Po', calculation_method=f_custom)
+    plt.close("all")
+    v = ds.spi_to_native(0.7, month_scale=1, ref_month=3)
+    print(f"SPI1 = 0.7 in March is {v:.2f} mm")
+    print(f"back to the index: {ds.native_to_spi(v, month_scale=1, ref_month=3):.2f}")
 
 
 def s_plot_scan():
@@ -156,7 +181,7 @@ def s_peak_deficit():
     ds = obj("ds")
     d = ds.deficit_from_spi(window=36)
     idx = np.nanargmin(d)
-    print(f"Peak deficit over 36 months: {d[idx]:.3e} "
+    print(f"Peak deficit over 36 months: {d[idx]:.2f} "
           f"({'m^3' if hasattr(ds, 'BFI') else 'mm'}) at {ds.m_cal[idx]}")
 
 
@@ -177,9 +202,9 @@ def s_spi_fit():
 
 def s_boundary():
     import cartopy.crs as ccrs
-    ax = obj("ds").plot_boundary(figsize=(14, 5), buffer_deg=0.3, facecolor='lightblue',
+    ax = obj("ds").plot_boundary(figsize=(10, 6), buffer_deg=0.3, facecolor='lightblue',
                                  edgecolor='navy', linewidth=2)
-    ax.set_extent([1.5, 17.5, 43.6, 46.9], crs=ccrs.PlateCarree())
+    ax.set_extent([6.5, 12.5, 43.8, 46.8], crs=ccrs.PlateCarree())
 
 
 def s_export():
@@ -202,14 +227,6 @@ def s_diy_heatmap():
     plt.tight_layout()
 
 
-def s_severe_events():
-    ds = obj("ds")
-    ds.threshold = -1.5
-    ds.severe_events_old(max_events=10, labels=True)
-    ds.threshold = -1
-
-
-# --- classes
 def s_pet():
     pet = DS.Pet(data_path=pet_path, shape_path=shape_path,
                  start_baseline_year=1953, end_baseline_year=2003, basin_name='Po',
@@ -276,10 +293,6 @@ def s_spi_sqi_corr():
     print("Shape of R² matrix:", R2.shape)
 
 
-def s_spi_sqi_corr_lagged():
-    R2_lag = obj("prec").spi_sqi_corr_lagged(obj("streamflow"), max_lag=24, lag=3, plot=True)
-    print(R2_lag.shape)
-
 
 def s_corr_lagged():
     L = obj("prec").analyze_correlation_lagged(obj("streamflow"), lag=2, plot=True,
@@ -312,12 +325,12 @@ def s_ds_balance():
         df = prec.ds_balance(sf, weight_index=2)
     with pd.option_context("display.width", 200, "display.max_columns", 20,
                            "display.precision", 2):
-        print(df.tail(6))
+        print(df.drop(columns=list(df.attrs["deprecated_columns"])).tail(6))
 
 
 def s_bfi():
     bfi, baseflow = obj("streamflow").BFI(block_size=5, plot=True)
-    print(f"Baseflow Index: {bfi:.3f}")
+    print(f"Baseflow Index: {bfi:.2f}")
 
 
 def s_annual_ts():
@@ -344,7 +357,7 @@ def s_test_standardization():
     print("Best by AIC:", result["best_by_AIC"])
     for family, fit in result["fits"].items():
         if fit is not None:
-            print(f"  {family}: D={fit['KS_statistic']:.4f}, "
+            print(f"  {family}: D={fit['KS_statistic']:.2f}, "
                   f"err={fit['error_percent']:.2f}%")
     with redirect_stdout(io.StringIO()):   # one report block per month: omitted
         results_by_month = test_standardization(ds.ts, groups=ds.m_cal[:, 0], plot=False)
@@ -371,7 +384,7 @@ def s_workflow_a():
     for m in range(1, 13):
         rec = analysis[m]["recommendation"]
         D = analysis[m]["fits"][rec]["KS_statistic"]
-        print(f"  Month {m:2d}: {rec:10s}  (D = {D:.4f})")
+        print(f"  Month {m:2d}: {rec:10s}  (D = {D:.2f})")
 
 
 def s_cdf_comparison():
@@ -431,15 +444,14 @@ def s_bench_ihacres():
     obj("prec").benchmark_ihacres(obj("streamflow"), driver_var='SPI', plot=True)
 
 
-def s_bench_irf():
-    obj("prec").analyze_convolution_irf(obj("streamflow"), plot=True)
-
 
 SHOTS = [
     ("spi_fit_families", s_spi_fit_families, -1),
     ("find_trends", s_find_trends, None),
     ("peak_comparison", s_peak_comparison, None),
     ("equivalent", s_equivalent, None),
+    ("weight_families", s_weight_families, -1),
+    ("custom_method", s_custom_method, None),
     ("plot_scan", s_plot_scan, -1),
     ("scan_default", s_scan_default, -1),
     ("plot_trends", s_plot_trends, -1),
@@ -456,9 +468,6 @@ SHOTS = [
     ("best_k_per_weight", s_best_k_per_weight, None),
     ("seasonal_custom", s_seasonal_custom, 0),
     ("spi_sqi_corr", s_spi_sqi_corr, -1),
-    ("spi_sqi_corr_lagged", s_spi_sqi_corr_lagged, -1),
-    ("corr_lagged", s_corr_lagged, 1),
-    ("rolling", s_rolling, -1),
     ("bfi", s_bfi, -1),
     ("annual_ts", s_annual_ts, -1),
     ("benchmarks", s_benchmarks, -1),
@@ -479,7 +488,6 @@ SHOTS = [
     ("bench_dspi_free", s_bench_dspi_free, -1),
     ("bench_nash", s_bench_nash, -1),
     ("bench_ihacres", s_bench_ihacres, -1),
-    ("bench_irf", s_bench_irf, 0),
 ]
 
 if __name__ == "__main__":
