@@ -1,0 +1,21 @@
+Starting correlation analysis (seasonal)...
+ Season wet: best R²=0.727 (K=15, Weight=geodw)
+   Best K per scheme (mean_age = barycenter of effective weight):
+      ew                                       K=6   R2=0.717  mean_age=1.7m
+      lindw                                    K=10  R2=0.725  mean_age=2.2m
+      geodw                                    K=15  R2=0.727  mean_age=3.2m
+      liniw                                    K=5   R2=0.694  mean_age=1.5m
+      geoiw                                    K=5   R2=0.689  mean_age=1.6m
+ Season dry: best R²=0.680 (K=17, Weight=geodw)
+   Best K per scheme (mean_age = barycenter of effective weight):
+      ew                                       K=7   R2=0.643  mean_age=2.0m
+      lindw                                    K=13  R2=0.667  mean_age=3.0m
+      geodw                                    K=17  R2=0.680  mean_age=3.7m
+      liniw                                    K=5   R2=0.615  mean_age=1.5m
+      geoiw                                    K=5   R2=0.612  mean_age=1.6m
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1725: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1767: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1767: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)

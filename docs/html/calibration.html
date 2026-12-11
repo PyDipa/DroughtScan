@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D(SPI) calibration · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>D(SPI) calibration</h1>
+<p class="sommario">Precipitation and streamflow are intrinsically linked as part of the hydrological cycle and represent key indicators for understanding drought. A reduction in precipitation can directly lead to decreased river discharge, reduced groundwater recharge, and lower reservoir storage. This extends the impacts of drought on water availability over time, often with a delayed effect. Drought-Scan explicitly analyzes this relationship through the correlation between the integrated drought index D(SPI) (<code>SIDI</code> in the code) and the one-month Streamflow Drought Index (SQI1).</p>
+
+<h2 id="analyze-correlation">How to find the optimal D(SPI) configuration: analyze_correlation</h2>
+<p>The <code>analyze_correlation</code> method compares drought indices (D(SPI)) with the streamflow standardized index (SQI1) in order to identify the temporal scale and weighting scheme that maximize their correlation. It works by testing different month-scales (K) and weighting functions applied to the SPI ensemble, then calculating the coefficient of determination (R²) against the streamflow SQI1.</p>
+<p>What it does:</p>
+<ul>
+  <li>Finds the overlapping time period between the driver and streamflow data.</li>
+  <li>Computes D(SPI) values for multiple temporal scales (K) and the five weighting schemes (see <a href="parameters.html#weight-index">Key parameters → weight_index</a>):
+<div class="tab" id="the-five-weighting-schemes"><table>
+<tr><th class="c"><code>weight_index</code></th><th>Scheme</th><th>Label</th></tr>
+<tr><td class="c">0</td><td>equal weights</td><td><code>ew</code></td></tr>
+<tr><td class="c">1</td><td>linear decreasing</td><td><code>lindw</code></td></tr>
+<tr><td class="c"><b>2</b></td><td><b>geometrically decreasing</b> <i>(default; favors recent months)</i></td><td><code>geodw</code></td></tr>
+<tr><td class="c">3</td><td>linear increasing</td><td><code>liniw</code></td></tr>
+<tr><td class="c">4</td><td>geometrically increasing</td><td><code>geoiw</code></td></tr>
+</table></div></li>
+  <li>Evaluates the correlation (R²) between each D(SPI) configuration and the streamflow SQI1.</li>
+  <li>Identifies the best K and weighting scheme that maximize correlation.</li>
+  <li>Optionally produces plots: a diagnostic scan plot at the best configuration, the scatter of that D(SPI) vs SQI1, the R²(K) curves (one per weighting scheme), and the effective weights of every scheme at its own optimal K.</li>
+  <li>Prints, for every scheme, its optimal K, its R² there and the <b>mean age</b> of its effective weights (see <a href="bootstrap.html#effective-weights-and-mean-age">Bootstrap uncertainty</a>).</li>
+</ul>
+<div class="box nota"><b>Note</b><p>This optimization task does not require that the D(SPI) and SQI1 time series cover the same time interval, thus facilitating analyses even for situations where the streamflow data are shorter or only partially temporally overlapped with the precipitation data.</p></div>
+
+<div class="box esempio" id="the-workflow"><b>Precipitation-to-Streamflow Analysis</b>
+<p>Reproducibility tips:</p>
+<ol>
+  <li>Fix your baseline and stick to it across runs for fair comparisons between Precipitation and Streamflow.</li>
+  <li>Initialize the Precipitation and Streamflow objects (streamflow data formats accepted are CSV or Excel).</li>
+  <li>Run the <code>analyze_correlation</code> method on the driver object (Precipitation, Pet, or Balance).</li>
+  <li>If you want, overwrite: recompute the optimal D(SPI) and commit it to the object (<code>set_optimal_SIDI(..., overwrite=True)</code>).</li>
+</ol>
+<pre><code>import drought_scan as DS
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+prec_path  = 'tests/data/LAPrec1871.v1.1.nc'
+river_path = 'tests/data/ARPAE_Q_month.csv'
+# ------------------ 
+print("\n--- Precipitation-to-Streamflow Analysis ---")
+# define the baseline, it must be the same for precipitation and streamflow analysis
+tb1 = 1961
+tb2 = 2000
+ds = DS.Precipitation(
+    prec_path=prec_path,
+    shape_path=shape_path,
+    start_baseline_year=tb1,
+    end_baseline_year=tb2,
+    basin_name='Po'
+)
+
+streamflow = DS.Streamflow(data_path = river_path,
+                        shape_path=shape_path,
+                        start_baseline_year=tb1,
+                        end_baseline_year=tb2,
+                        basin_name = 'Po')
+
+# let's look to the SIDI vs SQI1 correlation:
+A = ds.analyze_correlation(streamflow, plot=True)</code></pre>
+<!--fig:analyze_correlation--><figure class="fig"><img src="img/analyze_correlation.png" alt="" loading="lazy"><figcaption>The R²(K) calibration curves drawn by <code>analyze_correlation(streamflow, plot=True)</code>, one per weighting scheme.</figcaption></figure><!--/fig:analyze_correlation-->
+<pre><code># NB: dots can be coloured by season (April-October and November-March):
+A = ds.analyze_correlation(streamflow, plot=True, plot_mode='seasonal')
+# or by month
+A = ds.analyze_correlation(streamflow, plot=True, plot_mode='monthly')
+
+# if desired, SIDI can be recomputed with optimal K and weight_index and become a proxy for SQI1
+# (with overwrite=True the result is committed to ds.SIDI and the method returns None)
+ds.set_optimal_SIDI(
+    optimal_k=A['best_k'],
+    optimal_weight_index=A['col_best_weight'],
+    overwrite=True
+)
+
+# Once the optimal SIDI has been recalculated and OVERWRITTEN it is possible to plot the opt-SIDI/SQI1 covariates:
+ds.plot_covariates(streamflow, year_ext=(2000, 2019))</code></pre></div>
+
+<h3 id="each-scheme-has-its-own-k">Each weighting scheme has its own optimal K</h3>
+<p><code>A['best_k']</code> is the K of the single best (K, weight) pair — applying it to all five columns leaves the other four calibrated at a scale that is not their own. <code>analyze_correlation</code> also reports the optimum of every scheme, so each column of D(SPI) can keep its own scale:</p>
+<div class="tab"><table>
+<tr><th>Key</th><th>Content</th></tr>
+<tr><td><code>A['best_k']</code></td><td>the K of the single best (K, weight) pair</td></tr>
+<tr><td><code>A['col_best_weight']</code></td><td>its weighting scheme</td></tr>
+<tr><td><code>A['best_k_per_weight']</code></td><td>ndarray (5,) — optimal K of each weighting scheme</td></tr>
+<tr><td><code>A['max_correlation_per_weight']</code></td><td>ndarray (5,) — R² each scheme reaches at its own K</td></tr>
+<tr><td><code>A['R2_matrix']</code></td><td>ndarray (K, 5) — the full R² surface</td></tr>
+</table></div>
+<pre><code># every column optimized on its own terms; col_best_weight stays the one to read
+ds.set_optimal_SIDI(
+    optimal_k=A['best_k_per_weight'],
+    optimal_weight_index=A['col_best_weight'],
+    overwrite=True
+)</code></pre>
+<!--fig:best_k_per_weight--><pre class="uscita"><code>Starting correlation analysis...
+Best correlation: R2  = 0.703 (K=16, Weight=geometrically decreasing weights (geodw))
+Best K per weighting scheme:
+   equal weights (ew)                       K=7   R2=0.680  mean_age=2.0m
+   linearly decreasing weights (lindw)      K=11  R2=0.692  mean_age=2.5m
+   geometrically decreasing weights (geodw) K=16  R2=0.703  mean_age=3.4m
+   linearly increasing weights (liniw)      K=5   R2=0.654  mean_age=1.5m
+   geometrically increasing weights (geoiw) K=5   R2=0.651  mean_age=1.6m
+best_k_per_weight          : [ 7 11 16  5  5]
+max_correlation_per_weight : [0.68  0.692 0.703 0.654 0.651]
+R2_matrix shape            : (36, 5)</code></pre><!--/fig:best_k_per_weight-->
+<p>Passing a single integer keeps the historical behaviour, so existing code is unaffected.</p>
+
+<h2 id="seasonal-calibration">Seasonal correlation analysis</h2>
+<p>The method <code>analyze_correlation_seasonal</code> repeats the same optimization <b>per season</b>, allowing different K and weighting schemes for different parts of the year. This is especially useful in basins where the precipitation-streamflow relationship varies seasonally (e.g., snowmelt-dominated winters vs rain-fed summers).</p>
+<pre><code># Seasonal analysis (quarterly)
+seasonal_corr = ds.analyze_correlation_seasonal(streamflow, agg='quarter', plot=True)
+
+# Available aggregation modes: 'quarter', 'semiannual', 'four-monthly', 'monthly', 'custom'
+# For custom seasons:
+my_seasons = {'wet': [10, 11, 12, 1, 2, 3], 'dry': [4, 5, 6, 7, 8, 9]}
+seasonal_corr = ds.analyze_correlation_seasonal(streamflow, agg='custom',
+                                                 seasons=my_seasons, plot=True)
+
+# Apply seasonal optimization (agg must match the one used above)
+ds.set_optimal_SIDI_seasonal(seasonal_corr, agg='custom', seasons=my_seasons, overwrite=True)</code></pre>
+<!--fig:seasonal_custom--><figure class="fig"><img src="img/seasonal_custom.png" alt="" loading="lazy"><figcaption><code>analyze_correlation_seasonal(streamflow, agg='custom', seasons=my_seasons, plot=True)</code>.</figcaption></figure><!--/fig:seasonal_custom-->
+<div class="tab nuovo"><table>
+<tr><th><code>agg</code></th><th>Seasons (names and months)</th></tr>
+<tr><td><code>'quarter'</code> (default)</td><td><code>DJF</code> 12–2 · <code>MAM</code> 3–5 · <code>JJA</code> 6–8 · <code>SON</code> 9–11</td></tr>
+<tr><td><code>'semiannual'</code></td><td><code>autwin</code> 9–2 · <code>springsum</code> 3–8</td></tr>
+<tr><td><code>'four-monthly'</code></td><td><code>ONDG</code> 10–1 · <code>FMAM</code> 2–5 · <code>JJAS</code> 6–9</td></tr>
+<tr><td><code>'monthly'</code></td><td>the 12 months, <code>Jan</code> … <code>Dec</code></td></tr>
+<tr><td><code>'custom'</code></td><td><code>seasons={'name': [months]}</code></td></tr>
+</table></div>
+<p><code>seasonal_corr</code> is a dict with one entry per season. Each entry carries:</p>
+<div class="tab"><table>
+<tr><th>Key</th><th>Content</th></tr>
+<tr><td><code>best_k</code></td><td>the K of the best (K, weighting scheme) pair in that season</td></tr>
+<tr><td><code>col_best_weight</code></td><td>the weighting scheme of that pair, as its column index 0–4 (<code>weight_index</code>)</td></tr>
+<tr><td><code>max_correlation</code></td><td>the R² of that pair</td></tr>
+<tr><td><code>best_k_per_weight</code></td><td>ndarray (5,) — the optimal K of each weighting scheme in that season</td></tr>
+<tr><td><code>R2_matrix</code></td><td>ndarray (K, 5) — R² for every K and weighting scheme</td></tr>
+<tr><td><code>sample_number</code></td><td>number of months used in that season</td></tr>
+</table></div>
+<p>With <code>plot=True</code> the method draws, one panel per season, the D(SPI)-vs-SQI1 scatter of the seasonal mosaic. With <code>agg='monthly'</code> it draws a bar chart of the max R² per month instead.</p>
+<p>For the <b>gridded</b> seasonal D(SPI), pass the same <code>seasonal_corr</code> (with its <code>agg</code>) straight to <code>spatial_sidi</code> — no need to commit it first:</p>
+<pre><code>ds.spatial_sidi(seasonal_params=seasonal_corr, agg='quarter')</code></pre>
+<p>See <a href="spatial.html#mapping-a-calibrated-sidi">Maps</a> for both the committed and non-committed routes.</p>
+
+<h2 id="the-calibration-states">Understanding D(SPI) optimization states</h2>
+<p>After running <code>analyze_correlation</code> or <code>analyze_correlation_seasonal</code>, the optimized D(SPI) can be stored in the object using either global or seasonal calibration.</p>
+<p><code>ds.SIDI</code> always retains the same structure, with shape <code>(N, 5)</code> and one column per weighting scheme. What changes is how each column is computed.</p>
+<p>The attribute <code>ds.calibration_mode</code> identifies the current state:</p>
+<ul>
+  <li><code>None</code>: default (uncalibrated) D(SPI).</li>
+  <li><code>'global'</code>: globally calibrated D(SPI).</li>
+  <li><code>'seasonal'</code>: seasonally calibrated D(SPI).</li>
+</ul>
+
+<h3 id="global-calibration">Global calibration</h3>
+<p>Global calibration (<code>set_optimal_SIDI</code>) uses a fixed accumulation window K throughout the year, regardless of the calendar month.</p>
+<h4>Option 1: a single optimal K</h4>
+<pre><code>A = ds.analyze_correlation(streamflow)
+ds.set_optimal_SIDI(A['best_k'], A['col_best_weight'], overwrite=True)</code></pre>
+<p>This uses the K associated with the best-performing combination of accumulation window and weighting scheme.</p>
+<p>All five D(SPI) columns are recomputed using this same K. However, K is optimal only for the best-performing weighting scheme. The other four columns use a K selected for a different scheme and therefore should not be interpreted as individually optimized D(SPI) series.</p>
+<p>After this call:</p>
+<ul>
+  <li><code>ds.calibration_mode</code>: <code>'global'</code></li>
+  <li><code>ds.optimal_k</code>: int (the selected K)</li>
+  <li><code>ds.optimal_weight_index</code>: int (the best-performing weighting scheme)</li>
+  <li><code>ds.SIDI</code>: shape <code>(N, 5)</code>, all columns computed using the same K.</li>
+</ul>
+<h4>Option 2: one optimal K per weighting scheme</h4>
+<pre><code>ds.set_optimal_SIDI(A['best_k_per_weight'], A['col_best_weight'], overwrite=True)</code></pre>
+<p>This assigns each weighting scheme its own optimal K, as determined by the correlation analysis.</p>
+<p>Each D(SPI) column is therefore computed using the accumulation window that maximizes correlation for that particular weighting scheme. All five columns now represent individually optimized D(SPI) series and can be meaningfully compared.</p>
+<p>After this call:</p>
+<ul>
+  <li><code>ds.calibration_mode</code>: <code>'global'</code></li>
+  <li><code>ds.optimal_k</code>: ndarray of shape <code>(5,)</code>, containing one optimal K per weighting scheme.</li>
+  <li><code>ds.optimal_weight_index</code>: int (the best-performing weighting scheme).</li>
+  <li><code>ds.SIDI</code>: shape <code>(N, 5)</code>, with each column computed using its own optimal K.</li>
+</ul>
+
+<h3 id="seasonal-state">Seasonal calibration</h3>
+<p><b>Seasonal calibration</b> (<code>set_optimal_SIDI_seasonal</code>): each column is one weighting scheme, built with <b>that scheme's own optimal K in every season</b> and standardized per season on the baseline.</p>
+<pre><code>S = ds.analyze_correlation_seasonal(streamflow, agg='quarter')
+ds.set_optimal_SIDI_seasonal(S, agg='quarter', overwrite=True)</code></pre>
+<div class="tab"><table>
+<tr><th>After this call</th><th>Value</th></tr>
+<tr><td><code>ds.calibration_mode</code></td><td><code>'seasonal'</code></td></tr>
+<tr><td><code>ds.seasonal_params</code></td><td>dict: <code>'agg'</code>, <code>'seasons'</code>, per-season <code>'config'</code></td></tr>
+<tr><td><code>ds.SIDI</code></td><td>shape (N, 5), one column per weighting scheme, each at ITS OWN per-season K</td></tr>
+<tr><td><code>ds.optimal_k</code></td><td>does NOT exist (K varies by season and scheme)</td></tr>
+</table></div>
+<div class="box nota"><b>No single "best" seasonal series</b><p>There is <b>no single "best" seasonal series</b>: several schemes are usually statistically indistinguishable (see <a href="bootstrap.html">Bootstrap uncertainty</a>), so picking the argmax scheme of each season would be a winner's-curse artefact. You choose the column.</p></div>
+
+<h3 id="one-calibration-at-a-time">One calibration at a time</h3>
+<p>The two states are mutually exclusive: committing a global calibration discards a previous seasonal one, and vice versa, with a printed note. Every method that reads the calibrated D(SPI) then reminds you which one it is reading, e.g.:</p>
+<pre class="uscita"><code>Note: SIDI calibrated SEASONALLY (set_optimal_SIDI_seasonal, agg='quarter', seasons=['DJF', 'MAM', 'JJA', 'SON']): one column per weighting scheme, each at its own per-season K; default column weight_index=0.</code></pre>
+<p>Both setters return the new <code>(N, 5)</code> array with <code>overwrite=False</code> (nothing is stored) and <code>None</code> with <code>overwrite=True</code>.</p>
+
+<h3 id="which-column-is-read-by-default">Which column is read by default</h3>
+<p><b>Which column is read by default</b> (<code>weight_index</code> not passed):</p>
+<div class="tab"><table>
+<tr><th>State</th><th>Default column</th></tr>
+<tr><td>not calibrated</td><td>the construction <code>weight_index</code> (2 unless set)</td></tr>
+<tr><td>global</td><td><code>ds.optimal_weight_index</code></td></tr>
+<tr><td>seasonal</td><td><code>0</code> (equal weights)</td></tr>
+<tr><td><code>ds_balance</code>, any state</td><td><code>0</code> (equal weights), with a printed reminder</td></tr>
+</table></div>
+<p>An explicit <code>weight_index=...</code> always wins. This rule is shared by <code>plot_scan</code>, <code>plot_covariates</code>, <code>gap_filling</code>, <code>export_scan_plot_csv</code> and <code>plot_spatial</code>.</p>
+<div class="box nota"><b>Rule of thumb</b><p>always call <code>set_optimal_SIDI</code> or <code>set_optimal_SIDI_seasonal</code> with <code>overwrite=True</code>. If you want to go back to the default D(SPI), re-initialize the object.</p></div>
+
+<h2 id="without-committing">Without committing</h2>
+<p>Option 2 (no overwrite): get the full D(SPI) matrix for K=best_k and pick a column:</p>
+<pre><code>SIDI_matrix = ds.recalculate_SIDI(K=A['best_k'])              # shape: (time, n_weightings)
+sidi_opt    = SIDI_matrix[:, A['col_best_weight']]            # 1D vector (time,)</code></pre>
+<p>To get the five per-scheme seasonal series without committing anything:</p>
+<pre><code>seasons = {"DJF": [12, 1, 2], "MAM": [3, 4, 5],
+           "JJA": [6, 7, 8],  "SON": [9, 10, 11]}
+
+S = ds.analyze_correlation_seasonal(streamflow, seasons=seasons, plot=False)
+all_schemes = ds.recalculate_SIDI_seasonal_all_schemes(S, seasons)   # (N, 5)</code></pre>
+
+<h2 id="plot-the-result">Precipitation–Streamflow covariates</h2>
+<p>After calibrating the D(SPI) with <code>analyze_correlation[_seasonal]</code> and <code>set_optimal_SIDI[_seasonal]</code>, the method <code>plot_covariates</code> shows the calibrated D(SPI) and SQI1 time series side by side: see <a href="visualization.html#sidi-and-streamflow-plot-covariates">Plots</a>.</p>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

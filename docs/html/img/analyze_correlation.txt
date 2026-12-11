@@ -1,0 +1,28 @@
+Starting correlation analysis...
+Best correlation: R2  = 0.703 (K=16, Weight=geometrically decreasing weights (geodw))
+/Users/arianna/PyProjects/DroughtScan/drought_scan/utils/visualization.py:351: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1344: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1344: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1364: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1364: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1364: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+Best K per weighting scheme:
+   equal weights (ew)                       K=7   R2=0.680  mean_age=2.0m
+   linearly decreasing weights (lindw)      K=11  R2=0.692  mean_age=2.5m
+   geometrically decreasing weights (geodw) K=16  R2=0.703  mean_age=3.4m
+   linearly increasing weights (liniw)      K=5   R2=0.654  mean_age=1.5m
+   geometrically increasing weights (geoiw) K=5   R2=0.651  mean_age=1.6m
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1395: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1395: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1395: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1395: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)

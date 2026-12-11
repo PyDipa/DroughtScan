@@ -1,0 +1,3 @@
+Starting correlation analysis...
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:2850: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()

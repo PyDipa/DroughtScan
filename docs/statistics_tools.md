@@ -45,17 +45,35 @@ The four families always evaluated are:
 - **Pearson type III**
 - **Gaussian KDE** (non-parametric, Silverman bandwidth)
 
-**Primary selection criterion (since 4.0.0)**: lowest mean point-by-point CDF deviation
-(`error_percent`). Unlike the KS statistic, this averages the absolute |fitted − empirical|
-difference over all observations, so a zero-inflated fit's vertical jump at zero counts
-in proportion rather than dominating. See §1.5 and the note on zero-inflation below.
+**Selection rule: gate, then rank.**
+
+1. **Gate** — a family is *admitted* when its bootstrap KS p-value
+   (`KS_p_value_bootstrap`) is ≥ 0.05. Below that the fit is rejected and cannot be
+   recommended, whatever its mean error.
+2. **Rank** — among the admitted families, the lowest mean point-by-point CDF deviation
+   (`error_percent`) wins. Unlike the KS statistic, this averages the absolute
+   |fitted − empirical| difference over all observations, so a zero-inflated fit's
+   vertical jump at zero counts in proportion rather than dominating. See §1.5 and the
+   note on zero-inflation below.
+
+The p-value decides admission only, never the order: ranking *by* the p-value picks
+whichever model is hardest to reject, which on skewed monthly rainfall can be the
+Gaussian. The bootstrap also charges each family for its own flexibility (a KDE fits any
+sample tightly, so its own null distribution is compressed and its p-value is harsher),
+which `error_percent` alone never does.
+
+If every family is rejected, the gate is dropped and the ranking falls back to all fitted
+families. With `n_bootstrap=0` there are no bootstrap p-values, so nothing can be admitted
+and the same fallback applies: the recommendation degrades to the plain lowest-error one.
+`"best_by_mean_error"` (ranking without the gate) is reported alongside
+`"recommendation"`: when the two differ, the gate moved the answer.
 
 **Secondary criterion**: lowest AIC (Akaike Information Criterion), computed for the
 three parametric families only (KDE is excluded because no canonical number of parameters
 is defined).
 
 **Reported but not used for `recommendation`**: KS statistic *D* (single worst-point
-distance; still available as `"best_by_KS"`).
+distance, `"best_by_KS"`) and Anderson–Darling *A²* (tail-sensitive, `"best_by_AD"`).
 
 ---
 
@@ -69,8 +87,9 @@ result = test_standardization(
     groups=None,
     shift_for_gamma=False,
     plot=True,
-    n_bootstrap=0,
-    seed=None
+    n_bootstrap=500,
+    seed=None,
+    verbose=True
 )
 ```
 
@@ -98,17 +117,44 @@ result = test_standardization(
 > `calculation_method` for a DroughtScan object, pass the **baseline** slice of the
 > series — that is the period `f_spi`/`f_kde` calibrate the fit, the zero-inflation
 > fraction and the log decision on. The diagnostics report does this for you.
+> By hand:
+>
+> ```python
+> bl = ((ds.m_cal[:, 1] >= ds.start_baseline_year) &
+>       (ds.m_cal[:, 1] <= ds.end_baseline_year))
+> test_standardization(ds.ts[bl], groups=ds.m_cal[bl, 0])
+> ```
+>
+> `n_sample` in each fit (and the `n=` field of the printed report) tells you which
+> sample the fit actually used.
 
 - `plot` : bool, default `True`
   Generate empirical vs theoretical CDF/PDF comparison figures
   (all four families overlaid, best highlighted).
 
-- `n_bootstrap` : int, default `0`
-  If > 0, compute Lilliefors-corrected KS p-values via parametric bootstrap.
-  Recommended ≥ 999 for stable estimates.
+- `n_bootstrap` : int, default `500`
+  Parametric-bootstrap replicates behind the Lilliefors-corrected KS and AD p-values.
+  **On by default since the gate needs them**: with `0` no family can be admitted and
+  the rule degrades to the plain lowest-error one. 500 costs about 2 s per group of ~30
+  values, per family; the ranking is already stable at 100 if you need it lighter.
 
 - `seed` : int or `None`
   Random seed for bootstrap reproducibility.
+
+- `verbose` : bool, default `True`
+  Print one block per group: the winning family, and which of the others are admitted
+  or rejected by the gate (with their bootstrap p-values). For example (February,
+  Po precipitation, whole record):
+
+  ```text
+  -- standardization | 2 | n=149 --
+     winner:            kde       err 0.92%   KS p_boot 0.618
+     admitted (p>=0.05): gamma 0.782, pearson3 0.776, kde 0.618   [3/4 | non-preferred 2/3]
+     rejected (p<0.05):  gaussian 0.000
+  ```
+
+  The winner is not the family with the highest p-value: the p-value only admits,
+  `error_percent` ranks.
 
 #### Returns
 
@@ -121,20 +167,23 @@ result = test_standardization(
   | `"fits"`             | dict   | `{family: fit_dict}` for all four families    |
   | `"best_by_mean_error"` | str  | Family with lowest mean point-by-point CDF deviation |
   | `"best_by_KS"`       | str    | Family with lowest KS statistic               |
+  | `"best_by_AD"`       | str    | Family with lowest Anderson–Darling statistic (tail-sensitive) |
   | `"best_by_AIC"`      | str    | Family with lowest AIC (parametric only)      |
-  | `"recommendation"`   | str    | Primary recommendation (= `best_by_mean_error`) |
+  | `"recommendation"`   | str    | Primary recommendation: lowest `error_percent` among the families admitted by the gate (§1.1) |
 
   Each entry in `"fits"` is a dictionary with keys:
-  `distribution`, `params`, `KS_statistic`, `KS_p_value`,
-  `log_likelihood`, `AIC`, `k_params`, `error_percent`, `goodness_percent`.
-  If `n_bootstrap > 0`, also `KS_p_value_bootstrap`.
+  `distribution`, `params`, `n_sample`, `KS_statistic`, `KS_p_value`,
+  `AD_statistic`, `log_likelihood`, `AIC`, `k_params`, `error_percent`.
+  If `n_bootstrap > 0`, also `KS_p_value_bootstrap` and `AD_p_value_bootstrap`.
 
 - If `groups` is provided — a nested dictionary: `{group_label: <same dict as above>}`.
 
-> **Note on KS p-values.**
-> When parameters are estimated from the same sample (MLE), classical KS p-values
-> are anti-conservative (Lilliefors 1967). The KS statistic *D* itself remains a valid
-> distance metric. For formal inference, use `n_bootstrap ≥ 999`.
+> **Note on KS and AD p-values.**
+> When parameters are estimated from the same sample (MLE), classical KS (and AD)
+> p-values are anti-conservative (Lilliefors 1967; Stephens 1974). The statistics
+> themselves remain valid distance metrics. The bootstrap-corrected p-values
+> (`n_bootstrap > 0`, default 500) are the ones the gate uses; for formal inference,
+> use `n_bootstrap ≥ 999`.
 
 > **Why the recommendation is not the KS winner (changed in 4.0.0).**
 > The KS statistic *D* is the single **worst** point of disagreement. A
@@ -151,8 +200,9 @@ result = test_standardization(
 > | 0.12 | 0.170 | 0.123 | 0.123 | 0.123 | pearson3 (tie) |
 > | 0.31 | **0.221** | 0.315 | 0.315 | 0.315 | gaussian ✗ |
 >
-> `"recommendation"` is therefore `error_percent`, the **mean** deviation over all
-> observations, where the tie at zero counts in proportion instead of dominating.
+> `"recommendation"` therefore ranks on `error_percent`, the **mean** deviation over all
+> observations, where the tie at zero counts in proportion instead of dominating
+> (among the families admitted by the gate, §1.1).
 > *D* is still reported alongside; on samples with no exact zeros the two criteria
 > agree.
 
@@ -200,8 +250,8 @@ ds = DS.Precipitation(
     basin_name='Po'
 )
 
-# --- Single-month analysis (e.g., February) ---
-month = 2
+# --- Single-month analysis (e.g., August) ---
+month = 8
 ii = np.where(ds.m_cal[:, 0] == month)
 data = ds.ts[ii]
 
@@ -210,11 +260,11 @@ result = test_standardization(data)
 print("Recommended family:", result["recommendation"])
 print("Best by AIC:",        result["best_by_AIC"])
 
-# Access KS statistic for each family
+# Access KS statistic and mean CDF error for each family
 for family, fit in result["fits"].items():
     if fit is not None:
-        print(f"  {family}: D={fit['KS_statistic']:.4f}, "
-              f"goodness={fit['goodness_percent']:.1f}%")
+        print(f"  {family}: D={fit['KS_statistic']:.2f}, "
+              f"err={fit['error_percent']:.2f}%")
 
 # --- Grouped analysis (by month) ---
 results_by_month = test_standardization(ds.ts, groups=ds.m_cal[:, 0])
@@ -224,9 +274,9 @@ print("January:", results_by_month[1]["recommendation"])
 print("July:",    results_by_month[7]["recommendation"])
 ```
 
-### 1.5 Interpreting the results: KS vs AIC
+### 1.5 Interpreting the results: KS vs AD vs AIC
 
-It is normal for `best_by_mean_error`, `best_by_KS` and `best_by_AIC` to
+It is normal for `best_by_mean_error`, `best_by_KS`, `best_by_AD` and `best_by_AIC` to
 disagree. They measure
 different things:
 
@@ -234,6 +284,8 @@ different things:
   empirical and theoretical CDF. It is sensitive to the *worst local mismatch*
   — a distribution can fit 95% of the data perfectly but score poorly if one
   tail diverges.
+- **AD statistic *A²*** (Anderson–Darling) is computed over the same fitted CDF,
+  with a 1/[F(1−F)] weighting that makes it sensitive to the **tails**.
 - **AIC** evaluates the overall likelihood of the data under the fitted model,
   penalized by the number of parameters. It rewards *global* fit and parsimony.
 
@@ -241,20 +293,19 @@ A practical example: if Gamma has D = 0.08 and Pearson III has D = 0.21 but
 lower AIC, it means Pearson III explains the bulk of the data marginally better
 in a likelihood sense, but has a much worse worst-case mismatch in the tails.
 
-**Rule of thumb for drought indices**: prefer `"recommendation"`
-(`best_by_mean_error`). SPI/SPEI are built on the CDF transform, so the CDF shape
+**Rule of thumb for drought indices**: prefer `"recommendation"`. SPI/SPEI are built on the CDF transform, so the CDF shape
 matters more than overall likelihood. A distribution that deviates in the
 tails will distort exactly the extreme events you are trying to detect.
 
-`error_percent`/`goodness_percent` are a **different, milder** summary than
-`KS_statistic`: instead of the worst-case/max deviation (a single point),
-they average the absolute deviation between the fitted and empirical CDF
-**point by point**, over every observed value (`error_percent` = 100 x mean
-deviation, `goodness_percent` = 100 - `error_percent`). A family can have a
-high `goodness_percent` (good on average) yet a mediocre `KS_statistic` (one
-bad tail point) — the two intentionally answer different questions ("how
-good on average" vs "how bad in the worst case"), so treat `goodness_percent`
-as a quick readability aid, not a substitute for the KS-based recommendation.
+`error_percent` is a **different, milder** summary than `KS_statistic`:
+instead of the worst-case/max deviation (a single point), it averages the
+absolute deviation between the fitted and empirical CDF **point by point**,
+over every observed value (`error_percent` = 100 x mean deviation). A family
+can have a low `error_percent` (good on average) yet a mediocre `KS_statistic`
+(one bad tail point) — the two intentionally answer different questions ("how
+good on average" vs "how bad in the worst case"). The recommendation uses both
+roles: the bootstrap KS p-value to reject inadequate fits, `error_percent` to
+rank the ones that survive (§1.1).
 
 ---
 
@@ -279,8 +330,9 @@ stats = fit_distribution_stats(
     groups=None,
     shift_for_gamma=False,
     plot=True,
-    n_bootstrap=0,
-    seed=None
+    n_bootstrap=500,
+    seed=None,
+    verbose=True
 )
 ```
 
@@ -292,8 +344,10 @@ stats = fit_distribution_stats(
 - `shift_for_gamma` : bool, default `False` — add +1 to the strictly-positive
   part before Gamma fitting (zeros are handled separately, see §1.3).
 - `plot` : bool, default `True` — show empirical vs theoretical CDF/PDF for the chosen distribution.
-- `n_bootstrap` : int, default `0` — Lilliefors-corrected p-value (≥ 999 recommended).
+- `n_bootstrap` : int, default `500` — Lilliefors-corrected KS and AD p-values; pass `0` to skip them.
 - `seed` : int or `None` — random seed.
+- `verbose` : bool, default `True` — print a one-line summary per group, e.g.
+  `gamma - n=149, err 1.10%, KS(D,max)=0.0412, AD(A²)=0.178`.
 
 #### Returns
 
@@ -308,11 +362,13 @@ stats = fit_distribution_stats(
   | `"KS_statistic"`         | float  | KS test statistic                               |
   | `"KS_p_value"`           | float  | Classical KS p-value                            |
   | `"KS_p_value_bootstrap"` | float  | Bootstrap-corrected p-value (if `n_bootstrap>0`)|
+  | `"AD_statistic"`         | float  | Anderson–Darling *A²* (tail-sensitive)          |
+  | `"AD_p_value_bootstrap"` | float  | Bootstrap-corrected AD p-value (if `n_bootstrap>0`)|
+  | `"n_sample"`             | int    | Number of finite values the fit used            |
   | `"log_likelihood"`       | float  | Sum of log-PDF values                           |
   | `"AIC"`                  | float  | Akaike Information Criterion (`NaN` for KDE)    |
   | `"k_params"`             | int    | Number of estimated parameters (`None` for KDE) |
   | `"error_percent"`        | float  | Point-by-point mean `\|fitted CDF − empirical CDF\|`, x100 — NOT derived from `KS_statistic` (see §1.5) |
-  | `"goodness_percent"`     | float  | `100 − error_percent`                           |
 
   **`params` structure by distribution:**
   - Gamma: `{"shape", "loc", "scale", "shift_applied", "qq"}`
@@ -467,7 +523,7 @@ analysis = test_standardization(ds.ts, groups=ds.m_cal[:, 0])
 for m in range(1, 13):
     rec = analysis[m]["recommendation"]
     D   = analysis[m]["fits"][rec]["KS_statistic"]
-    print(f"  Month {m:2d}: {rec:10s}  (D = {D:.4f})")
+    print(f"  Month {m:2d}: {rec:10s}  (D = {D:.2f})")
 
 # 3. ZOOM — inspect February more closely
 stats_feb = fit_distribution_stats(ds.ts[ds.m_cal[:, 0] == 2], dist="gamma")
@@ -593,9 +649,8 @@ hydroclimatic time series.
 > `find_trends()` and `plot_trends()` report the accumulated water deficit/surplus
 > over a moving window, from the reverse SPI — not a trend test (see the
 > [Visualization Guide](visualization_guide.md) and the
-> [User Guide](user_guide.md)). For a significance test of a sustained wet/dry
-> phase, `_rolling_phase_test` tests the mean of SPI-1 over a window against zero;
-> do not run a regression on the CDN, which is cumulative.
+> [User Guide](user_guide.md)). Do not run a regression on the CDN, which is
+> cumulative.
 
 ---
 

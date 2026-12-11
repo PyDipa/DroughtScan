@@ -1,0 +1,3 @@
+T time series shape: (907,)
+SPI-like T indices: (36, 907)
+SIDI from T: (907, 5)

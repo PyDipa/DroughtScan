@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key parameters · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Key parameters (and how to choose them)</h1>
+<p class="sommario">Below are the most impactful options, with defaults and when you might want to change them.</p>
+
+<h2 id="all-the-arguments">All the arguments</h2>
+<div class="tab"><table>
+<tr><th>Argument</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>start_baseline_year</code>, <code>end_baseline_year</code> (int)</td><td><b>required</b></td><td><i>climatological baseline</i>. <a href="#baseline">More</a></td></tr>
+<tr><td><code>basin_name</code> (str)</td><td><b>required</b> (optional for <code>Teleindex</code>)</td><td>only used for labeling/plots.</td></tr>
+<tr><td><code>K</code> (int)</td><td><code>36</code></td><td><i>maximum temporal scale for SPI/D(SPI)</i>. <a href="#k">More</a></td></tr>
+<tr><td><code>threshold</code> (float)</td><td><code>-1</code> (<code>+1</code> for <code>Pet</code> and <code>Temperature</code>)</td><td><i>severity threshold for events (e.g., on D(SPI))</i>. <a href="#threshold">More</a></td></tr>
+<tr><td><code>weight_index</code> (int)</td><td><code>2</code></td><td><i>weighting scheme for D(SPI) aggregation across scales</i>. <a href="#weight-index">More</a></td></tr>
+<tr><td><code>calculation_method</code> (callable)</td><td><code>f_kde</code></td><td><i>index family for standardization</i>. See <a href="index-families.html">Index families</a>.</td></tr>
+<tr><td><code>index_name</code> (str)</td><td><code>'SPI'</code></td><td>label used in outputs/plots.</td></tr>
+<tr><td><code>verbose</code> (bool)</td><td><code>True</code></td><td>print initialization details (every class).</td></tr>
+<tr><td><code>rolling</code></td><td><code>False</code></td><td>Daily data only (gridded NetCDF or point series): build the monthly values on windows anchored to the day of the last date in the file instead of calendar months, so the indices are up to date with the data. <a href="#rolling">More</a></td></tr>
+</table></div>
+<p>Besides these, every object needs its data: a file (<code>prec_path</code>, <code>data_path</code>, …) or the arrays <code>ts</code> and <code>m_cal</code>. See <a href="getting-started.html">Getting started</a>.</p>
+
+<h2 id="baseline">Baseline</h2>
+<p><code>start_baseline_year</code>, <code>end_baseline_year</code> (required): the climatological period the indices are standardized against. Choose a stable and representative period of at least 30 years (e.g., <b>1981–2010</b>); 50 years is good. Using the same baseline across precipitation and streamflow analyses ensures comparability of results.</p>
+<p>The baseline affects the standardization of the index, but not the timing of severe events; the same holds for D(SPI) and CDN.</p>
+
+<h2 id="k">K</h2>
+<p>Interpretation: <code>K</code> sets the longest memory of your indices.</p>
+<div class="tab"><table>
+<tr><th class="n">K</th><th>Horizon</th><th>Use</th></tr>
+<tr><td class="n"><b>36</b></td><td>3 years</td><td>good general-purpose horizon for basin-scale drought.</td></tr>
+<tr><td class="n">60</td><td>5 years</td><td>emphasizes slow/structural deficits (useful for long-term storage anomalies or policy assessments).</td></tr>
+<tr><td class="n">24</td><td>2 years</td><td>focuses on shorter integrated dynamics.</td></tr>
+</table></div>
+<p>In short, larger <code>K</code> → longer memory and smoother signals.</p>
+
+<h2 id="threshold">threshold</h2>
+<p>Default: <code>-1</code> (<code>+1</code> for <code>Pet</code> and <code>Temperature</code>, where high values are the critical ones). Meaning: events below the threshold are flagged as severe.</p>
+<ul>
+  <li><code>-1</code> corresponds to one standard deviation below the mean of the standardized index. Statistically, it includes about 16% of the months: for a normal distribution, ±1 standard deviation covers about 68% of the data, leaving (100 − 68)/2 ≈ 16% in each tail.</li>
+  <li>This level is widely used in drought monitoring to flag <i>severe drought</i>. In the Po River case study (see Di Paola et al., 2025), <code>-1</code> proved effective for <b>severe</b> drought identification.</li>
+  <li>Adjust it for your basin (e.g. <code>-1.5</code> for stricter detection), for example by comparing the D(SPI) with some observed impact variable.</li>
+</ul>
+
+<h2 id="rolling">rolling: monthly values up to the last day of the data</h2>
+<p>With <b>daily</b> data, <code>rolling=False</code> (default) aggregates by calendar month, so the last month is complete only at the end of the month. With <code>rolling=True</code> the "months" are built backwards from the <b>day of the last date in the file</b>: if a daily precipitation dataset ends on 11 December, every month of the series, baseline included, is shifted to end on the 11th, and each window takes the name of the month in which it ends. The whole analysis is then up to date with the data instead of waiting for the calendar month to close.</p>
+<p>For gridded data the grid itself is aggregated this way, so the spatial maps follow too: <code>ds.spatial_sidi(K=2)</code> maps the D(SPI) of the last two shifted months, ending at the anchor day.</p>
+<pre><code>ds = DS.Precipitation(prec_path='daily_precip.nc', shape_path='basin.shp',
+                      start_baseline_year=1991, end_baseline_year=2020,
+                      basin_name='Po', rolling=True)
+ds.spatial_sidi(K=2)          # last two shifted months</code></pre>
+<p>With monthly data <code>rolling</code> has no effect.</p>
+<div class="box nota"><b>Note</b><p>Each window starts on the anchor day and stops the day before the next anchor: with the 11th as anchor, the last window runs from 11 November to 10 December, so the last day of the file (11 December) is not included.</p></div>
+
+<h2 id="weight-index">weight_index</h2>
+<p>The D(SPI) is a weighted average of the SPI-like indices at scales 1 to K. Five weighting schemes are considered: equal weights, linearly and geometrically decreasing weights, and linearly and geometrically increasing weights across the SPI accumulation scales (left). Although these weights are assigned to accumulation scales rather than individual months, they produce different temporal <b>attenuation profiles</b>, ranging from gentle to steep (right), which determine how the influence of antecedent precipitation decreases with time. At a given K, decreasing-weight schemes concentrate precipitation influence on the most recent months, producing steep attenuation, whereas increasing-weight schemes retain more influence from earlier months, producing gentler attenuation. Equal weights yield an intermediate, linearly attenuated profile.</p>
+<p>Thus, K defines the maximum accumulation window, while the weighting scheme determines how precipitation influence is distributed within it. Together, (w, K) characterize the temporal structure of precipitation memory reflected in streamflow variability. See Di Paola et al., 2026 (<a href="https://www.sciencedirect.com/science/article/pii/S2214581826010797"><i>Diagnosing catchment hydrological memory in the Po, Arno, Ticino and Adda basins (north-central Italy) through a multi-scale standardized drought index</i></a>) for further details.</p>
+<pre><code>import matplotlib.pyplot as plt
+from drought_scan.utils.drought_indices import plot_weight_families, effective_month_weights
+
+fig, axs = plt.subplots(1, 2, figsize=(14, 4.5))
+plot_weight_families(K=36, ax=axs[0])      # weight of each scale k
+effective_month_weights(K=36, ax=axs[1])   # effective weight of each past month</code></pre>
+<!--fig:weight_families--><figure class="fig"><img src="img/weight_families.png" alt="" loading="lazy"><figcaption>Left: the weight of each accumulation scale k (<code>plot_weight_families</code>). Right: the resulting effective weight of each past month, lag 0 = current month (<code>effective_month_weights</code>). K = 36.</figcaption></figure><!--/fig:weight_families-->
+<p>Default: <code>2</code> (geometrically decreasing), for every class. This is the column that plots and exports read <i>before</i> any calibration.</p>
+<div class="tab"><table>
+<tr><th class="c">Value</th><th>Scheme</th></tr>
+<tr><td class="c">0</td><td>equal weights</td></tr>
+<tr><td class="c">1</td><td>linear decreasing</td></tr>
+<tr><td class="c"><b>2</b></td><td><b>geometrically decreasing</b> <i>(default; favors recent months)</i></td></tr>
+<tr><td class="c">3</td><td>linear increasing</td></tr>
+<tr><td class="c">4</td><td>geometrically increasing</td></tr>
+</table></div>
+<p>In practice, decreasing schemes (1–2) often improve responsiveness to recent conditions while preserving multi-scale context.</p>
+<div class="box nota"><b>After a calibration</b><p>After a calibration against streamflow (see <a href="calibration.html#which-column-is-read-by-default">D(SPI) calibration</a>), <code>ds.SIDI</code> still has one column per weighting scheme, but each is recomputed with the calibrated K:</p>
+<ul>
+  <li><b>global</b> (<code>set_optimal_SIDI</code>): each scheme at its optimal K. Plots and exports read the best scheme (<code>optimal_weight_index</code>) by default.</li>
+  <li><b>seasonal</b> (<code>set_optimal_SIDI_seasonal</code>): a column does not refer to a single K. For each season (e.g. DJF, MAM, JJA, SON with <code>agg='quarter'</code>) the months of that season take the D(SPI) of that scheme at the K that is optimal for that scheme <i>in that season</i>; the season pieces are then joined into one series and standardized per season on the baseline. So each column carries as many K as there are seasons. Several schemes are usually statistically indistinguishable and none is the best in every season, so plots and exports read column <code>0</code> (equal weights) by default.</li>
+</ul>
+<p>Pass <code>weight_index</code> to read another column. The <code>ds_balance</code> method always reads column <code>0</code> unless told otherwise.</p></div>
+
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

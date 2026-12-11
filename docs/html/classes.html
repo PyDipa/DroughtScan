@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The six classes · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>The six classes</h1>
+<p class="sommario">For drought analysis based on other standardized indices like SQI, SPEI or SPETI you can use the corresponding <code>Streamflow</code>, <code>Balance</code> and <code>Pet</code> classes. They share the same initialization philosophy: provide <code>ts/m_cal</code> <b>or</b> file paths, set <code>K</code>, <code>baseline</code>, <code>calculation_method</code>, and optionally a <code>threshold</code> aligned with your risk definition. Outputs include <b>SQI/SPEI/SPETI</b> (SPI-like arrays), the corresponding <b>D(·)</b> (D(SQI), D(SPEI), D(SPETI)), and <b>CDN</b> computed by using the 1-month scale of the obtained index.</p>
+
+<h2 id="at-a-glance">Substantial differences</h2>
+<p>The <b>substantial differences</b> are limited to:</p>
+<div class="tab"><table>
+<tr><th>Class</th><th>Data source and I/O</th><th>Interpretation</th></tr>
+<tr><td><a href="#precipitation"><code>Precipitation</code></a></td><td>typically read <b>NetCDF</b> variables, with possible names defined internally.</td><td>meteorological drought (SPI/D(SPI)/CDN).</td></tr>
+<tr><td><a href="#streamflow"><code>Streamflow</code></a></td><td>accepts <b>CSV/Excel</b> point series, with utilities for gap-filling.</td><td>hydrological drought (SQI/D(SQI)/CDN), directly comparable to precipitation through correlation.</td></tr>
+<tr><td><a href="#pet"><code>Pet</code></a></td><td>typically read <b>NetCDF</b> variables, with possible names defined internally.</td><td>climatic driver that can be used on its own or combined with precipitation.</td></tr>
+<tr><td><a href="#balance"><code>Balance</code></a></td><td>typically read <b>NetCDF</b> variables, with possible names defined internally.</td><td>meteorological drought using the input for SPEI-like indices.</td></tr>
+</table></div>
+<div class="box nota"><b>Note</b><p>If daily data are detected in Streamflow, they are <b>averaged</b> to monthly means. In contrast, <code>Precipitation</code>, <code>Pet</code>, and <code>Balance</code> are <b>accumulated</b> over the month.</p></div>
+<p>For the recommended <code>calculation_method</code> of each class see <a href="index-families.html#recommended-per-class">Index families</a>.</p>
+
+<h2 id="what-each-class-can-do">What each class can do</h2>
+<p>Once initialized, every class provides the same core outputs (SPI-like set, D(SPI), CDN, reverse transforms, deficits, plots), so meteorological, hydrological and climatic signals can be compared under a unified framework. Some analyses, however, only make sense for some classes:</p>
+<div class="tab"><table>
+<tr><th>Capability</th><th class="c">Precip.</th><th class="c">Pet</th><th class="c">Balance</th><th class="c">Streamflow</th><th class="c">Temp.</th><th class="c">Teleindex</th></tr>
+<tr><td>Core outputs, <code>plot_scan</code>, <code>find_trends</code>, deficits</td><td class="c si">✓</td><td class="c si">✓</td><td class="c si">✓</td><td class="c si">✓</td><td class="c si">✓</td><td class="c si">✓</td></tr>
+<tr><td>Correlation with a streamflow<br><small><code>analyze_correlation*</code>, <code>spi_sqi_corr*</code>, benchmarks</small></td><td class="c si">✓</td><td class="c si">✓</td><td class="c si">✓</td><td class="c no">–</td><td class="c no">–</td><td class="c no">–</td></tr>
+<tr><td>Set the D(SPI) at its optimal calibration <small><code>set_optimal_SIDI*</code></small></td><td class="c si">✓</td><td class="c si">✓</td><td class="c si">✓</td><td class="c no">–</td><td class="c no">–</td><td class="c no">–</td></tr>
+<tr><td>Spatial maps <small><code>spatial_sidi</code>, <code>spatial_spi</code>, <code>plot_spatial</code></small><br><small>needs a NetCDF input</small></td><td class="c si">✓</td><td class="c si">✓</td><td class="c si">✓<br><small>pixel P−PET</small></td><td class="c no">–</td><td class="c si">✓</td><td class="c no">–</td></tr>
+<tr><td>Water balance <small><code>ds_balance</code></small></td><td class="c si">✓</td><td class="c no">–</td><td class="c no">–</td><td class="c no">–</td><td class="c no">–</td><td class="c no">–</td></tr>
+<tr><td><code>gap_filling</code>, <code>BFI</code>, <code>plot_annual_ts</code></td><td class="c no">–</td><td class="c no">–</td><td class="c no">–</td><td class="c si">✓</td><td class="c no">–</td><td class="c no">–</td></tr>
+</table></div>
+<div class="box nota"><b>Pet and streamflow</b><p>For <code>Pet</code>, the correlation with streamflow is usually <b>negative</b> (high PET, low flow): R² does not show the sign, but the calibrated D(SPETI) and the regressions that use it (<code>plot_covariates</code>, <code>gap_filling</code>) keep it.</p></div>
+
+<h2 id="precipitation">Precipitation</h2>
+<p>See <a href="getting-started.html">Getting started</a>: every example of this guide starts from it.</p>
+
+<h2 id="streamflow">Streamflow (SQI)</h2>
+<pre><code>import drought_scan as DS
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+river_path = 'tests/data/ARPAE_Q_month.csv'
+tb1 = 1961
+tb2 = 2020
+streamflow = DS.Streamflow(data_path = river_path,
+                        shape_path=shape_path,
+                        start_baseline_year=tb1,
+                        end_baseline_year=tb2,
+                        basin_name = 'Po')</code></pre>
+<p>Precipitation and streamflow are intrinsically linked as part of the hydrological cycle and represent key indicators for understanding drought. A reduction in precipitation can directly lead to decreased river discharge, reduced groundwater recharge, and lower reservoir storage. This extends the impacts of drought on water availability over time, often with a delayed effect. Drought-Scan explicitly analyzes this relationship through the correlation between the integrated drought index D(SPI) (<code>SIDI</code> in the code) and the one-month Streamflow Drought Index (SQI1): see <a href="calibration.html">D(SPI) calibration</a> and <a href="streamflow-tools.html">Streamflow tools</a>.</p>
+
+<h2 id="pet">Pet: PET analysis (Potential Evapotranspiration)</h2>
+<p>PET datasets can be analyzed directly with the <code>Pet</code> class. An example NetCDF file is provided in <code>tests/data/ERA5_monthly_pev.nc</code>. The workflow mirrors the precipitation setup.</p>
+<pre><code>import drought_scan as DS
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+pet_path = 'tests/data/ERA5_monthly_pev.nc'
+tb1 = 1953
+tb2 = 2003
+pet = DS.Pet(
+    data_path=pet_path,
+    shape_path=shape_path,
+    start_baseline_year=tb1,
+    end_baseline_year=tb2,
+    basin_name='Po'
+)
+
+print("PET time series shape:", pet.ts.shape)
+print("SPI-like PET indices:", pet.spi_like_set.shape)
+print("SIDI from PET:", pet.SIDI.shape)</code></pre>
+<!--fig:pet--><pre class="uscita"><code>PET time series shape: (907,)
+SPI-like PET indices: (36, 907)
+SIDI from PET: (907, 5)</code></pre><!--/fig:pet-->
+<p>Use PET as an independent climatic driver or combine it with precipitation to build water balance indicators.</p>
+
+<h2 id="balance">Balance (P–PET) &gt; SPEI</h2>
+<p>The <code>Balance</code> class computes the <b>monthly climatic water balance</b> (precipitation (P) minus potential evapotranspiration (PET)). This is the standard input for SPEI index, which captures drought as a function of both supply (P) and virtual water demand (PET).</p>
+<div class="box nota"><b>Note 1</b><p>using gridded data for P and PET with different spatial resolutions is not a problem: data are first imported, aggregated spatially over the basin and then, when single monthly timeseries are ready for P and PET, derive the P-PET timeseries used to initialize the instance of <i>Balance</i>.</p></div>
+<div class="box nota"><b>Note 2</b><p>using input data for P and PET covering a different time-span is not a problem: the script selects only data on a common timestamp which is reported in <code>.m_cal</code>.</p></div>
+<div class="box nota"><b>Note 3</b><p>if P and PET have different spatial resolutions, the gridded P−PET cannot be built: <code>Balance</code> prints a warning and works on the basin-aggregated series only. Spatial analyses (<a href="spatial.html">Spatial Extension</a>) are therefore not yet available in this case.</p></div>
+<pre><code>import drought_scan as DS
+prec_path = 'tests/data/LAPrec1871.v1.1.nc'
+pet_path = 'tests/data/ERA5_monthly_pev.nc'
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+tb1 = 1961
+tb2 = 2000
+spei = DS.Balance(
+    prec_path=prec_path,
+    pet_path=pet_path,
+    shape_path=shape_path,
+    start_baseline_year=tb1,
+    end_baseline_year=tb2,
+    basin_name='Po',
+)
+
+print("length of spei timeseries (P–PET):", spei.ts.shape)
+print("shape of the SPEI-like indices (1–K months):", spei.spi_like_set.shape)
+print(f"time-span: {spei.m_cal}")</code></pre>
+<!--fig:balance--><pre class="uscita"><code>length of spei timeseries (P–PET): (840,)
+shape of the SPEI-like indices (1–K months): (36, 840)
+time-span: [[   1 1950]
+ [   2 1950]
+ [   3 1950]
+ ...
+ [  10 2019]
+ [  11 2019]
+ ...</code></pre><!--/fig:balance-->
+<p>This setup is particularly useful in climate change studies, where increasing PET may exacerbate drought even under stable precipitation.</p>
+
+<h2 id="temperature">Temperature class</h2>
+<p>The <code>Temperature</code> class extends the same philosophy used for <code>Precipitation</code>, <code>Pet</code>, <code>Balance</code>, and <code>Streamflow</code>, but is specialized for temperature datasets.</p>
+<div class="tab"><table>
+<tr><th>Aspect</th><th>Temperature</th></tr>
+<tr><td><b>Input handling</b></td><td>Accepts <b>NetCDF</b> temperature datasets (daily or monthly).</td></tr>
+<tr><td><b>Defaults</b></td><td>The default <code>calculation_method</code> is <code>f_kde</code> (non-parametric), consistent with all other classes since v3.1.0. Since temperature is generally close to Gaussian and can take both positive and negative values, <code>f_zscore</code> is also a natural choice and can be passed explicitly. The default <code>threshold</code> is <code>+1</code> (positive anomalies flag warm events).</td></tr>
+<tr><td><b>Interpretation</b></td><td>Provides standardized indices of temperature variability, which can be used as an independent drought driver (e.g., heat stress episodes) or in conjunction with other classes. Outputs include the usual <b>SPI-like set</b> (in this case, temperature indices), <b>D(STI)</b>, and <b>CDN</b> computed from the 1-month scale.</td></tr>
+</table></div>
+<pre><code>import drought_scan as DS
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+temp_path = 'tests/data/ERA5_monthly_t2m.nc'
+tb1 = 1953
+tb2 = 2024
+Temp = DS.Temperature(
+    data_path=temp_path,
+    shape_path=shape_path,
+    start_baseline_year=tb1,
+    end_baseline_year=tb2,
+    basin_name='Po'
+)
+
+print("T time series shape:", Temp.ts.shape)
+print("SPI-like T indices:", Temp.spi_like_set.shape)
+print("SIDI from T:", Temp.SIDI.shape)</code></pre>
+<!--fig:temperature--><pre class="uscita"><code>T time series shape: (907,)
+SPI-like T indices: (36, 907)
+SIDI from T: (907, 5)</code></pre><!--/fig:temperature-->
+
+<h2 id="teleindex">Teleindex class</h2>
+<p>The <code>Teleindex</code> class is meant for <b>large-scale climate drivers</b> (e.g., Niño3.4, NAO, AO, IOD), provided as a single time series with a calendar. It reuses the common pipeline (SPI-like multi-scale set, <b>D(·)</b>, <b>CDN</b>), but differs from the hydro-meteorological classes in a few key ways.</p>
+<p>It is also the basis for future developments towards <b>seasonal forecasting</b> (to be continued).</p>
+<div class="tab"><table>
+<tr><th>Aspect</th><th>Teleindex</th></tr>
+<tr><td><b>Input handling</b></td><td>Accepts <code>ts</code> + <code>m_cal</code> directly <b>or</b> <code>data_path</code> via <code>import_timeseries(...)</code>. No shapefile or spatial aggregation: teleconnections are basin-agnostic, exogenous drivers. If <b>daily</b> data are detected, values are <b>averaged to monthly means</b> (not summed). This mirrors <code>Temperature</code> (monthly mean), while <code>Precipitation</code>, <code>Pet</code> and <code>Balance</code> are monthly <b>sums</b>.</td></tr>
+<tr><td><b>Defaults and normalization</b></td><td>Default <code>calculation_method</code> is <code>f_kde</code> (non-parametric), consistent with all other classes since v3.1.0. You can switch to <code>f_zscore</code> if the series is close to Gaussian, or to <code>f_spei</code> for robustness with skewed series. Set <code>index_name</code> to the specific driver (e.g., <code>"Niño3.4"</code>, <code>"NAO"</code>) for clear labeling in plots.</td></tr>
+<tr><td><b>Purpose and interpretation</b></td><td>Produces a <b>SPI-like multi-scale set</b> of the teleconnection, its <b>D(·)</b> (weighted multi-scale integration), and <b>CDN</b> (from the 1-month scale). Intended for <b>diagnostics and coupling</b> with basin indicators (e.g., correlation/lag analysis with D(SPI) from precipitation or SQI1 from streamflow) and for <b>predictor design</b> in ML workflows.</td></tr>
+<tr><td><b>Practical notes</b></td><td>Prefer <b>raw (non-standardized)</b> teleconnection series as input; the class will standardize them using the selected method over your chosen baseline. Keep <b>baseline years</b> consistent with other classes when you plan cross-comparisons.</td></tr>
+</table></div>
+<pre><code>import numpy as np
+import drought_scan as DS
+from drought_scan.utils import f_zscore
+
+# Example: 600 months of synthetic data and a matching calendar
+ts = np.random.gamma(shape=2.0, scale=30.0, size=600)
+
+years = np.repeat(np.arange(1975, 2025), 12)[:600]
+months = np.tile(np.arange(1, 13), 50)[:600]
+m_cal = np.column_stack([months, years])
+
+tb1 = 1975
+tb2 = 2024
+
+index = DS.Teleindex(ts=ts, m_cal=m_cal, start_baseline_year=tb1,
+                     end_baseline_year=tb2, calculation_method=f_zscore,
+                     index_name='my_index', verbose=False)</code></pre>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

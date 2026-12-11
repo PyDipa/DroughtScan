@@ -1,0 +1,176 @@
+/* DroughtScan guide (same layout as the ARSIAL library guide). */
+:root{
+  --bg:#fcfcfb; --surface:#ffffff; --ink:#1f1f1d; --ink2:#55554f; --muted:#8a8a83;
+  --line:#e4e3de; --accent:#2a6fb0; --nav:#f3f2ee; --code-bg:#f3f2ee;
+  --nota:#2a6fb0; --attenzione:#b7791f; --esempio:#1b7837;
+  --tk-com:#8a8a83; --tk-str:#1b7837; --tk-num:#762a83; --tk-kw:#2a6fb0;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1a1a19; --surface:#222220; --ink:#ecebe6; --ink2:#b9b8b1; --muted:#85847d;
+    --line:#383835; --accent:#7db3e8; --nav:#151514; --code-bg:#151514;
+    --nota:#7db3e8; --attenzione:#e3b04b; --esempio:#86c77f;
+    --tk-com:#85847d; --tk-str:#86c77f; --tk-num:#c9a3dd; --tk-kw:#7db3e8;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1a1a19; --surface:#222220; --ink:#ecebe6; --ink2:#b9b8b1; --muted:#85847d;
+  --line:#383835; --accent:#7db3e8; --nav:#151514; --code-bg:#151514;
+  --nota:#7db3e8; --attenzione:#e3b04b; --esempio:#86c77f;
+  --tk-com:#85847d; --tk-str:#86c77f; --tk-num:#c9a3dd; --tk-kw:#7db3e8;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+
+/* --- impianto: navigazione | contenuto | indice della pagina ------------- */
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr) 210px;min-height:100vh}
+nav.wiki{background:var(--nav);border-right:1px solid var(--line);padding:18px 12px 32px;position:sticky;top:0;
+  height:100vh;overflow:auto}
+.marchio{display:block;font-weight:700;font-size:15px;color:var(--ink);text-decoration:none;margin:0 8px 2px}
+.marchio-sub{font-size:12px;color:var(--muted);margin:0 8px 14px}
+.cerca{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);
+  color:var(--ink);font:inherit;font-size:14px;margin-bottom:6px}
+.risultati{margin:0 0 10px;padding:0;list-style:none}
+.risultati a{display:block;padding:5px 10px;border-radius:6px;text-decoration:none;color:var(--ink);font-size:14px}
+.risultati a small{display:block;color:var(--muted);font-size:12px}
+.risultati a:hover,.risultati a.attivo{background:var(--line)}
+.sezione{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);
+  margin:16px 10px 4px}
+nav.wiki a.voce{display:block;padding:6px 10px;border-radius:6px;color:var(--ink2);text-decoration:none;font-size:14px}
+nav.wiki a.voce:hover{background:var(--line);color:var(--ink)}
+nav.wiki a.voce[aria-current="page"]{background:var(--ink);color:var(--bg);font-weight:600}
+
+main{max-width:860px;width:100%;margin:0 auto;padding:22px 24px 64px}
+.briciole{font-size:13px;color:var(--muted);margin-bottom:6px}
+.briciole a{color:var(--muted);text-decoration:none}
+.briciole a:hover{color:var(--ink)}
+main h1{font-size:28px;line-height:1.25;margin:0 0 6px}
+.sommario{color:var(--ink2);font-size:16px;margin:0 0 22px}
+main h2{font-size:20px;margin:36px 0 8px;padding-top:4px;border-top:1px solid var(--line)}
+main h3{font-size:16px;margin:24px 0 6px}
+main p,main li{color:var(--ink)}
+main ul,main ol{padding-left:22px}
+main li{margin:3px 0}
+
+aside.toc{position:sticky;top:0;height:100vh;overflow:auto;padding:26px 16px;font-size:13px}
+aside.toc h4{margin:0 0 6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+aside.toc a{display:block;color:var(--ink2);text-decoration:none;padding:3px 0 3px 10px;border-left:2px solid var(--line)}
+aside.toc a.h3{padding-left:20px;font-size:12px}
+aside.toc a:hover{color:var(--ink)}
+aside.toc a.attivo{color:var(--ink);border-left-color:var(--ink);font-weight:600}
+
+/* --- codice ---------------------------------------------------------- */
+code{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code-bg);
+  padding:1px 5px;border-radius:4px}
+pre{position:relative;background:var(--code-bg);border:1px solid var(--line);border-radius:8px;
+  padding:12px 14px;overflow:auto;margin:10px 0 14px}
+pre code{background:none;padding:0;display:block;white-space:pre}
+.tk-com{color:var(--tk-com);font-style:italic}
+.tk-str{color:var(--tk-str)}
+.tk-num{color:var(--tk-num)}
+.tk-kw{color:var(--tk-kw);font-weight:600}
+.copia{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink2);
+  border-radius:6px;font:12px system-ui,sans-serif;padding:3px 8px;cursor:pointer;opacity:0;transition:opacity .15s}
+pre:hover .copia,.copia:focus{opacity:1}
+.copia:hover{color:var(--ink)}
+@media (hover:none){.copia{opacity:.9}}
+pre.uscita{background:transparent;border-style:dashed}
+pre.uscita::before{content:"output";position:absolute;top:-9px;left:10px;background:var(--bg);color:var(--muted);
+  font-size:11px;padding:0 4px}
+
+/* --- tabelle --------------------------------------------------------- */
+.tab{overflow-x:auto;margin:10px 0 16px}
+table{border-collapse:collapse;font-size:14px;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:6px 12px 6px 0;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+
+/* --- riquadri -------------------------------------------------------- */
+.box{border:1px solid var(--line);border-left:4px solid var(--nota);background:var(--surface);
+  border-radius:8px;padding:10px 14px;margin:14px 0}
+.box>b:first-child{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.box.nota{border-left-color:var(--nota)} .box.nota>b:first-child{color:var(--nota)}
+.box.attenzione{border-left-color:var(--attenzione)} .box.attenzione>b:first-child{color:var(--attenzione)}
+.box.esempio{border-left-color:var(--esempio)} .box.esempio>b:first-child{color:var(--esempio)}
+.box p{margin:4px 0}
+
+/* --- schede (home) e funzioni (riferimento) --------------------------- */
+.schede{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:12px 0}
+.scheda{display:block;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;
+  text-decoration:none;color:var(--ink)}
+.scheda:hover{border-color:var(--ink2)}
+.scheda b{display:block;margin-bottom:2px}
+.scheda span{color:var(--ink2);font-size:14px}
+.scheda .passo{display:inline-block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.funz{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:10px 14px;margin:10px 0}
+.funz .firma{display:block;font-weight:600;background:none;padding:0;white-space:pre-wrap;word-break:break-word}
+.funz p{margin:6px 0 0;color:var(--ink2);font-size:14px}
+.funz .dove{font-size:12px;color:var(--muted)}
+.etichetta{display:inline-block;font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:999px;
+  padding:0 8px;color:var(--ink2);margin-left:6px;vertical-align:2px}
+.etichetta.fatto{color:var(--esempio);border-color:var(--esempio)}
+.etichetta.proposto{color:var(--attenzione);border-color:var(--attenzione)}
+
+/* --- piede: precedente / successiva ----------------------------------- */
+.piede{display:flex;justify-content:space-between;gap:12px;margin-top:40px;padding-top:16px;border-top:1px solid var(--line)}
+.piede a{display:block;border:1px solid var(--line);border-radius:8px;padding:8px 14px;text-decoration:none;
+  color:var(--ink);max-width:48%}
+.piede a small{display:block;color:var(--muted);font-size:12px}
+.piede a.succ{text-align:right;margin-left:auto}
+
+/* --- schermi stretti -------------------------------------------------- */
+.apri{display:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;
+  font:inherit;font-size:14px;padding:4px 10px;margin:0 0 8px 8px;cursor:pointer}
+@media (max-width:1150px){ .layout{grid-template-columns:240px minmax(0,1fr)} aside.toc{display:none} }
+@media (max-width:760px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  nav.wiki{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}
+  nav.wiki .voci{display:none}
+  nav.wiki.aperto .voci{display:block}
+  .apri{display:inline-block}
+  main{padding:18px 16px 48px}
+}
+
+/* --- DroughtScan additions ------------------------------------------ */
+kbd{font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;
+  padding:0 5px;background:var(--surface)}
+.risultati a small code{font-size:11px}
+main h2:target,main h3:target{background:linear-gradient(90deg,var(--code-bg),transparent);border-radius:4px}
+.box ul,.box ol{margin:4px 0}
+.box pre{margin:6px 0}
+main h1 code,main h2 code,main h3 code{font-size:.92em}
+td:first-child code{white-space:nowrap}
+td.c,th.c{text-align:center}
+.si{color:var(--esempio);font-weight:700}
+.no{color:var(--muted)}
+.passi{counter-reset:p;list-style:none;padding-left:0!important}
+.passi>li{counter-increment:p;position:relative;padding:9px 14px 9px 46px;border:1px solid var(--line);
+  border-radius:8px;background:var(--surface);margin:8px 0}
+.passi>li::before{content:counter(p);position:absolute;left:13px;top:10px;width:22px;height:22px;border-radius:50%;
+  background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.passi>li>b:first-child{display:block}
+.confronto{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.confronto>div{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--surface)}
+.confronto h4{margin:0 0 2px;font-size:15px}
+.confronto .sotto{color:var(--muted);font-size:13px;margin:0 0 6px}
+.confronto p,.confronto li{font-size:14px}
+@media (max-width:760px){.confronto{grid-template-columns:1fr}}
+.formula{font:14px/1.6 ui-monospace,Menlo,monospace;background:var(--code-bg);border-radius:8px;padding:8px 14px;
+  margin:10px 0;overflow-x:auto}
+.funz .vedi{font-size:13px}
+
+/* Review aid: content with no source in the Markdown guides or the README.
+   Delete this block to hide the markers. */
+.nuovo{box-shadow:inset 3px 0 #a855f7;background:rgba(168,85,247,.07);padding-left:10px}
+tr.nuovo>td{background:rgba(168,85,247,.07)}
+tr.nuovo>td:first-child{box-shadow:inset 3px 0 #a855f7}
+.nuovo-leg{font-size:12px;color:#7e22ce}
+.passi>li p{margin:4px 0}
+/* Figures produced by docs/make_figures.py */
+figure.fig{margin:10px 0 18px}
+figure.fig img{display:block;max-width:min(100%,780px);max-height:560px;width:auto;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+figure.fig figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+.didascalia{font-size:13px;color:var(--muted);margin:-4px 0 14px}

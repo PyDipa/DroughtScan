@@ -115,9 +115,9 @@ your own with `drought_scan.utils.drought_indices.register_standardization` (see
 [User Guide](user_guide.md) §3).
 
 ---
-## 6. Methods that need a calibrated SIDI
+## 6. Methods that need a calibrated D(SPI)
 
-`plot_covariates`, `ds_balance` and `Streamflow.gap_filling` read the SIDI calibrated against
+`plot_covariates`, `ds_balance` and `Streamflow.gap_filling` read the D(SPI) calibrated against
 the streamflow, and raise if the object still carries the default one. Run the correlation
 analysis and commit it first:
 

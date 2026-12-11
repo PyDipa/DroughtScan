@@ -1,0 +1,45 @@
+Starting correlation analysis (seasonal)...
+ Season DJF: best R²=0.699 (K=15, Weight=geodw)
+   Best K per scheme (mean_age = barycenter of effective weight):
+      ew                                       K=6   R2=0.682  mean_age=1.7m
+      lindw                                    K=10  R2=0.693  mean_age=2.2m
+      geodw                                    K=15  R2=0.699  mean_age=3.2m
+      liniw                                    K=4   R2=0.656  mean_age=1.2m
+      geoiw                                    K=4   R2=0.653  mean_age=1.2m
+ Season MAM: best R²=0.737 (K=14, Weight=geodw)
+   Best K per scheme (mean_age = barycenter of effective weight):
+      ew                                       K=7   R2=0.727  mean_age=2.0m
+      lindw                                    K=10  R2=0.735  mean_age=2.2m
+      geodw                                    K=14  R2=0.737  mean_age=3.0m
+      liniw                                    K=6   R2=0.697  mean_age=1.9m
+      geoiw                                    K=5   R2=0.693  mean_age=1.6m
+ Season JJA: best R²=0.681 (K=24, Weight=geodw)
+   Best K per scheme (mean_age = barycenter of effective weight):
+      ew                                       K=12  R2=0.648  mean_age=3.7m
+      lindw                                    K=17  R2=0.671  mean_age=4.0m
+      geodw                                    K=24  R2=0.681  mean_age=5.1m
+      liniw                                    K=8   R2=0.578  mean_age=2.7m
+      geoiw                                    K=7   R2=0.572  mean_age=2.4m
+ Season SON: best R²=0.741 (K=8, Weight=lindw)
+   Best K per scheme (mean_age = barycenter of effective weight):
+      ew                                       K=5   R2=0.740  mean_age=1.3m
+      lindw                                    K=8   R2=0.741  mean_age=1.8m
+      geodw                                    K=14  R2=0.741  mean_age=3.0m
+      liniw                                    K=5   R2=0.729  mean_age=1.5m
+      geoiw                                    K=5   R2=0.727  mean_age=1.6m
+Note: SIDI overwritten with the seasonal optimization — one column per weighting scheme, each at its own per-season K. Pick a column with weight_index (default 0, equal weights); there is no single 'best' series.
+            month  year season     k     r       Qn       Qo  anomaly       Qa  expected_anomaly  unexpected_anomaly  unexpected_anomaly_pct  delivery_ratio  residual_sd  \
+2019-07-01      7  2019    JJA  24.0  0.79   676.62   465.47  -211.14   600.32            -76.30             -134.85                  -19.93            0.78       133.49   
+2019-08-01      8  2019    JJA  24.0  0.79   582.21   397.83  -184.38   577.29             -4.91             -179.46                  -30.82            0.69       115.61   
+2019-09-01      9  2019    SON  14.0  0.89   858.11   623.94  -234.17   693.21           -164.90              -69.27                   -8.07            0.90       137.91   
+2019-10-01     10  2019    SON  14.0  0.89  1078.43  1257.13   178.70  1147.46             69.03              109.67                   10.17            1.10       348.86   
+2019-11-01     11  2019    SON  14.0  0.89   835.28  2504.47  1669.19  2824.95           1989.68             -320.49                  -38.37            0.89       729.15   
+2019-12-01     12  2019    DJF  15.0  0.82   670.80  1853.03  1182.22  1388.64            717.84              464.38                   69.23            1.33       245.28   
+
+            weighted_precip_anomaly_as_flow  
+2019-07-01                           -70.97  
+2019-08-01                            48.91  
+2019-09-01                          -276.22  
+2019-10-01                           285.67  
+2019-11-01                          2607.47  
+2019-12-01                          1805.05  

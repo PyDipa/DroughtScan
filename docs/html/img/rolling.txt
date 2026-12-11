@@ -1,0 +1,9 @@
+Moving windows: ['1960-1989', '1970-1999', '1980-2009', '1990-2019', '2000-2029']
+Starting rolling seasonal correlation analysis...
+ Window 1960-1989: DJF: R2max=0.69, MAM: R2max=0.74, JJA: R2max=0.72, SON: R2max=0.80
+ Window 1970-1999: DJF: R2max=0.70, MAM: R2max=0.75, JJA: R2max=0.61, SON: R2max=0.80
+ Window 1980-2009: DJF: R2max=0.72, MAM: R2max=0.72, JJA: R2max=0.67, SON: R2max=0.75
+ Window 1990-2019: DJF: R2max=0.71, MAM: R2max=0.72, JJA: R2max=0.64, SON: R2max=0.71
+ Window 2000-2029: DJF: R2max=0.76, MAM: R2max=0.78, JJA: R2max=0.78, SON: R2max=0.75
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:5052: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)

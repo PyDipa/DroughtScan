@@ -3,5 +3,4 @@
 exclude drought_scan/dev.py
 prune _HELPER
 prune .claude
-prune paper
 global-exclude .DS_Store *.py[cod] __pycache__

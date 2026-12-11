@@ -1,0 +1,21 @@
+Starting correlation analysis (seasonal)...
+ Season autwin: best R²=0.722 (K=15, Weight=geodw)
+   Best K per scheme (mean_age = barycenter of effective weight):
+      ew                                       K=6   R2=0.712  mean_age=1.7m
+      lindw                                    K=9   R2=0.718  mean_age=2.0m
+      geodw                                    K=15  R2=0.722  mean_age=3.2m
+      liniw                                    K=4   R2=0.691  mean_age=1.2m
+      geoiw                                    K=4   R2=0.689  mean_age=1.2m
+ Season springsum: best R²=0.695 (K=17, Weight=geodw)
+   Best K per scheme (mean_age = barycenter of effective weight):
+      ew                                       K=8   R2=0.663  mean_age=2.3m
+      lindw                                    K=13  R2=0.686  mean_age=3.0m
+      geodw                                    K=17  R2=0.695  mean_age=3.7m
+      liniw                                    K=6   R2=0.629  mean_age=1.9m
+      geoiw                                    K=5   R2=0.626  mean_age=1.6m
+Note: spatial SIDI for season 'autwin' (month 1): K per scheme=[6, 9, 15, 4, 4], standardized on that season's baseline months.
+/Users/arianna/DS2026/lib/python3.10/site-packages/numpy/lib/_nanfunctions_impl.py:2019: RuntimeWarning: Degrees of freedom <= 0 for slice.
+  var = nanvar(a, axis=axis, dtype=dtype, out=out, ddof=ddof,
+compute_spatial_sidi: 2561/30222 valid grid points.
+Running on 8 cores — may take up to 7 min.
+compute_spatial_sidi: 100% — done. (0/2561 points failed)

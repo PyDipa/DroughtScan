@@ -1,0 +1,4 @@
+Starting Nash kernel benchmark...
+  Nash kernel: R²=0.663  L=20  n=0.56   τ=7.67
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:3633: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()

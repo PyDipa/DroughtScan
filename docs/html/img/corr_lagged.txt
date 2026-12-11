@@ -1,0 +1,13 @@
+lag 2: best R2 = 0.156 (K=13, Weight=geodw)
+   ew     K=5   R2=0.153
+   lindw  K=8   R2=0.154
+   geodw  K=13  R2=0.156
+   liniw  K=5   R2=0.145
+   geoiw  K=5   R2=0.144
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1487: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1507: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+/Users/arianna/PyProjects/DroughtScan/drought_scan/core.py:1507: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
+13 2 0.156297138842824 (36, 5)

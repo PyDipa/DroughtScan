@@ -1,0 +1,9 @@
+length of spei timeseries (P–PET): (840,)
+shape of the SPEI-like indices (1–K months): (36, 840)
+time-span: [[   1 1950]
+ [   2 1950]
+ [   3 1950]
+ ...
+ [  10 2019]
+ [  11 2019]
+ [  12 2019]]

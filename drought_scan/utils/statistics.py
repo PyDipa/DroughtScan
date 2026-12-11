@@ -752,7 +752,7 @@ def _plot_cdf_comparison(dataset,analysis,title = ""):
         ls  = "-"  if d == best else "--"
         col = colors[d]
         D   = res["KS_statistic"]
-        lbl = f"{labels[d]}  (D={D:.3f})"
+        lbl = f"{labels[d]}  (D={D:.2f})"
         if d == best:
             lbl += "  *"
 
@@ -970,8 +970,8 @@ def fit_distribution_stats(data, dist= "gamma", groups=None,
 
     def _summary_line(label, res):
         return (f"{label} - n={res['n_sample']}, err {res['error_percent']:.2f}%, "
-                f"KS(D,max)={res['KS_statistic']:.4f}, "
-                f"AD(A²)={res['AD_statistic']:.3f}")
+                f"KS(D,max)={res['KS_statistic']:.2f}, "
+                f"AD(A²)={res['AD_statistic']:.2f}")
 
     def _single(dataset: np.ndarray) -> dict:
         dataset = dataset[np.isfinite(dataset)]
@@ -1015,7 +1015,7 @@ def fit_distribution_stats(data, dist= "gamma", groups=None,
                         lw=1.5, alpha=0.8, label="Empirical CDF")
             ax_cdf.plot(x_plot, cdf, color="#d6604d", lw=2, label=lbl)
             ax_cdf.set(xlabel="Value", ylabel="Cumulative probability",
-                       title=f"CDF — {lbl}  (D={res['KS_statistic']:.3f})")
+                       title=f"CDF — {lbl}  (D={res['KS_statistic']:.2f})")
             ax_cdf.legend()
 
             ax_pdf.hist(dataset_clean, bins="auto", density=True,
@@ -1387,60 +1387,11 @@ def plot_cdf_comparison(data, dist="gamma", params=None, shift_for_gamma=False,u
 # ===================================================================
 # `_rolling_trend_analysis` (rolling OLS slope + p-value) lived here until it was
 # removed: its only caller, BaseDroughtAnalysis.find_trends, defaulted it to the CDN,
-# a cumulative series on which regression p-values are spurious - see the docstring of
-# `_rolling_phase_test` below, which is the correct test and tests a LEVEL on SPI-1
-# rather than a slope on the CDN. find_trends now returns the reverse-SPI deficit that
-# plot_cdn_trends actually draws. A byte-identical copy also lived in
-# scenarios/predictors_io.py and went with it.
-def _rolling_phase_test(DSO, window=60, alpha=0.05, min_valid=None):
-    """
-    Rolling significance test for wetting/drying phases on the 1-month SPI series.
-
-    A phase is a sustained departure of monthly anomalies from zero (a LEVEL),
-    not a slope. Over each W-month window the mean of SPI1 is tested against zero
-    with a one-sample t-test. The test is applied to SPI1 (approximately serially
-    independent), NOT to the CDN (a cumulative/integrated series on which trend
-    tests are spurious). Results are aligned to the LAST month of each window,
-    matching the CDN time axis.
-
-    Args:
-        DSO (object): DroughtScan object; the 1-month SPI-like series is read
-            internally from `DSO.spi_like_set[0]`.
-        window (int): window length in months (= accumulation scale W).
-        alpha (float): two-sided significance level.
-        min_valid (int, optional): min number of non-NaN months to run the test.
-            Defaults to window // 2.
-
-    Returns:
-        dict aligned to the SPI-1 series:
-            'phase'   : int  (+1 significant wetting, -1 significant drying, 0 otherwise)
-            'mean'    : float (mean SPI1 over the window, NaN where undefined)
-            'p_value' : float (two-sided p-value, NaN where undefined)
-    """
-    from scipy.stats import ttest_1samp
-    spi1 = DSO.spi_like_set[0]
-    n = len(spi1)
-    if min_valid is None:
-        min_valid = window // 2
-
-    phase = np.zeros(n, dtype=int)
-    mean_w = np.full(n, np.nan)
-    pval = np.full(n, np.nan)
-
-    for i in range(n - window + 1):
-        w = spi1[i:i + window]
-        w = w[~np.isnan(w)]  # scarta i gap
-        j = i + window - 1  # ultimo mese della finestra
-        if len(w) < min_valid:
-            continue
-        m = w.mean()
-        _, p = ttest_1samp(w, 0.0)  # H0: media SPI1 = 0 (nessuna tendenza netta)
-        mean_w[j] = m
-        pval[j] = p
-        if p < alpha:
-            phase[j] = 1 if m > 0 else -1
-
-    return {'phase': phase, 'mean': mean_w, 'p_value': pval}
+# a cumulative series on which regression p-values are spurious. find_trends now
+# returns the reverse-SPI deficit that plot_cdn_trends actually draws. A
+# byte-identical copy also lived in scenarios/predictors_io.py and went with it.
+# `_rolling_phase_test` (rolling t-test on SPI-1) was removed too: no method
+# called it and it was never tested.
 
 # The single source of truth for weighting-scheme names, in generate_weights
 # column order (0 uniform, 1 inverted linear, 2 inverted geometric, 3 linear,
@@ -1738,7 +1689,7 @@ def bootstrap_summary_table(result, ci=(2.5, 97.5), weight_labels=WEIGHT_LABELS,
     def _fmt_ci(t, ints=False):
         if not (np.isfinite(t[0]) and np.isfinite(t[1])):
             return "-"
-        return f"[{int(t[0])}, {int(t[1])}]" if ints else f"[{t[0]:.3f}, {t[1]:.3f}]"
+        return f"[{int(t[0])}, {int(t[1])}]" if ints else f"[{t[0]:.2f}, {t[1]:.2f}]"
 
     from drought_scan.utils.drought_indices import effective_weights_at_optimum
 
@@ -2019,7 +1970,7 @@ def _print_contamination_table(meta, K_range):
     print("    K    masked%   eff_N")
     for k, c, n in zip(K_range, cf, en):
         mark = "  <-- >50%" if c > 0.5 else ""
-        print(f"   {int(k):3d}   {c * 100:5.1f}    {int(n):5d}{mark}")
+        print(f"   {int(k):3d}   {c * 100:6.2f}    {int(n):5d}{mark}")
 
 
 # =====================================================================
@@ -2328,10 +2279,10 @@ def _print_peak_summary(summary, weight_labels=WEIGHT_LABELS, label=None):
         k, r2 = d.get("argmax_K"), d.get("peak_R2")
         k_ci, r2_ci = d.get("K_CI", (np.nan, np.nan)), d.get("peak_CI", (np.nan, np.nan))
         k_txt = str(k) if k is not None else "-"
-        r2_txt = f"{r2:.3f}" if r2 is not None and np.isfinite(r2) else "-"
+        r2_txt = f"{r2:.2f}" if r2 is not None and np.isfinite(r2) else "-"
         k_ci_txt = (f"[{int(np.floor(k_ci[0]))}, {int(np.ceil(k_ci[1]))}]"
                     if np.all(np.isfinite(k_ci)) else "-")
-        r2_ci_txt = (f"[{r2_ci[0]:.3f}, {r2_ci[1]:.3f}]"
+        r2_ci_txt = (f"[{r2_ci[0]:.2f}, {r2_ci[1]:.2f}]"
                      if np.all(np.isfinite(r2_ci)) else "-")
         print(f"   {name:<8s} peak K={k_txt:<4s} {k_ci_txt:<12s} "
               f"peak R2={r2_txt:<6s} {r2_ci_txt}")
@@ -2351,11 +2302,11 @@ def _print_peak_summary(summary, weight_labels=WEIGHT_LABELS, label=None):
         k_ci, r2_ci = d.get("K_CI", (np.nan, np.nan)), d.get("peak_CI", (np.nan, np.nan))
         k_ci_txt = (f"[{int(np.floor(k_ci[0]))}, {int(np.ceil(k_ci[1]))}]"
                     if np.all(np.isfinite(k_ci)) else "-")
-        r2_ci_txt = (f"[{r2_ci[0]:.3f}, {r2_ci[1]:.3f}]"
+        r2_ci_txt = (f"[{r2_ci[0]:.2f}, {r2_ci[1]:.2f}]"
                      if np.all(np.isfinite(r2_ci)) else "-")
         others = [f for f in group if f != cheapest]
         tie_txt = (f" (statistically tied on R2 with: {', '.join(others)})"
                    if others else "")
         print(f"  Most economical top-R2 scheme: {cheapest} "
-              f"(K={d['argmax_K']} {k_ci_txt}, R2={d['peak_R2']:.3f} {r2_ci_txt})"
+              f"(K={d['argmax_K']} {k_ci_txt}, R2={d['peak_R2']:.2f} {r2_ci_txt})"
               f"{tie_txt}")

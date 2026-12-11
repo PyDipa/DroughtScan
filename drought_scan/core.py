@@ -158,7 +158,7 @@ class BaseDroughtAnalysis:
         # Every constructor documents `shape=None` as valid (a gauge series needs no
         # geometry to be standardized), so an absent boundary is a missing value, not
         # an error: NaN propagates through the area-dependent products - Qcs2Qmm,
-        # _mm_to_cumecs, volume_anomaly_rolling - instead of taking construction down
+        # _mm_to_cumecs, observed_anomaly - instead of taking construction down
         # with an AttributeError on `self.shape.crs`.
         if getattr(self, 'shape', None) is None:
             import warnings
@@ -1268,7 +1268,7 @@ class BaseDroughtAnalysis:
         max_corr = np.nanmax(MatCorr)
         best_k, best_weight = np.unravel_index(np.nanargmax(MatCorr), MatCorr.shape)
 
-        print(f"Best correlation: R2  = {max_corr:.3f} (K={K_range[best_k]}, Weight={wlabel[best_weight]})")
+        print(f"Best correlation: R2  = {max_corr:.2f} (K={K_range[best_k]}, Weight={wlabel[best_weight]})")
 
         # --- optional block-bootstrap confidence band -------------------------
         MatCorr_boot = MatCorr_ci = boot_meta = summary_raw = None
@@ -1383,7 +1383,7 @@ class BaseDroughtAnalysis:
         print("Best K per weighting scheme:")
         for w, (kw, rw) in enumerate(zip(best_k_per_weight, max_corr_per_weight)):
             age = ew_data[WEIGHT_LABELS[w]]["mean_age"]
-            print(f"   {wlabel[w]:<40s} K={kw:<3d} R2={rw:.3f}  mean_age={age:.1f}m")
+            print(f"   {wlabel[w]:<40s} K={kw:<3d} R2={rw:.2f}  mean_age={age:.2f}m")
 
         if plot:
             fig_ew, ax_ew = plt.subplots(figsize=(7, 4.5))
@@ -1468,9 +1468,9 @@ class BaseDroughtAnalysis:
         bk, bw = np.unravel_index(np.nanargmax(R2), R2.shape)
         best_k_per_weight = K_range[np.nanargmax(R2, axis=0)]
         max_corr_per_weight = np.nanmax(R2, axis=0)
-        print(f"lag {lag}: best R2 = {R2[bk, bw]:.3f} (K={K_range[bk]}, Weight={wlabel[bw]})")
+        print(f"lag {lag}: best R2 = {R2[bk, bw]:.2f} (K={K_range[bk]}, Weight={wlabel[bw]})")
         for w in range(len(wlabel)):
-            print(f"   {wlabel[w]:<6s} K={best_k_per_weight[w]:<3d} R2={max_corr_per_weight[w]:.3f}")
+            print(f"   {wlabel[w]:<6s} K={best_k_per_weight[w]:<3d} R2={max_corr_per_weight[w]:.2f}")
 
         if plot:
             plt.figure(figsize=(10, 5))
@@ -1623,7 +1623,7 @@ class BaseDroughtAnalysis:
             M = self._r2_surface(spi_like_set[:, idx], y[idx], K_range, min_valid=10)
             max_corr = np.nanmax(M)
             bk, bw = np.unravel_index(np.nanargmax(M), M.shape)
-            print(f" Season {name}: best R²={max_corr:.3f} (K={K_range[bk]}, Weight={wlabel[bw]})")
+            print(f" Season {name}: best R²={max_corr:.2f} (K={K_range[bk]}, Weight={wlabel[bw]})")
             best_k_per_weight = K_range[np.nanargmax(M, axis=0)]
             MatCorr[name] = {
                 "best_k": int(K_range[bk]),
@@ -1641,7 +1641,7 @@ class BaseDroughtAnalysis:
                 rw = float(np.nanmax(M[:, wi]))
                 age = ew_s[lab]["mean_age"]
                 print(f"      {lab:<40s} K={int(best_k_per_weight[wi]):<3d} "
-                      f"R2={rw:.3f}  mean_age={age:.1f}m")
+                      f"R2={rw:.2f}  mean_age={age:.2f}m")
 
         # --- optional block-bootstrap confidence band (one replica set,
         #     built on the continuous overlap, then sliced per season) ---------
@@ -2029,20 +2029,57 @@ class BaseDroughtAnalysis:
     # =====================================================================
     # ▸ CDN, normals and deficits
     # =====================================================================
-    def _calculate_CDN(self):
+    def _calculate_CDN(self, from_series_start=None):
         """
         Compute the Cumulative Deviation from Normal (CDN).
 
-        CDN is the cumulative sum of SPI-1 starting from the baseline period.
+        CDN is the cumulative sum of SPI-1. By default it starts at the first
+        month of the baseline; with ``from_series_start=True`` it starts at the
+        first month of the series.
         It tracks the long-term memory of standardized anomalies.
+
+        Args:
+            from_series_start (bool, optional): start the cumulation at the first
+                month of the series instead of the baseline start. None (default)
+                reuses the choice stored by ``recalculate_CDN`` (False if never set).
 
         Returns:
             ndarray: CDN values (same length as self.ts). Values before the
-            baseline start are set to zero.
+            starting month are set to zero.
         """
-        # Get baseline indices and ensemble mean
-        tb1_id, tb2_id = baseline_indices(self.m_cal,self.start_baseline_year,self.end_baseline_year)
-        return self._cdn_from_spi1(self.spi_like_set[0], tb1_id)
+        if from_series_start is None:
+            from_series_start = getattr(self, 'cdn_from_series_start', False)
+        if from_series_start:
+            start_id = 0
+        else:
+            start_id, _ = baseline_indices(self.m_cal, self.start_baseline_year, self.end_baseline_year)
+        return self._cdn_from_spi1(self.spi_like_set[0], start_id)
+
+    def recalculate_CDN(self, from_series_start=False):
+        """
+        Recompute ``self.CDN`` choosing where the cumulation starts.
+
+        By default (as at initialization) the CDN cumulates SPI-1 from the first
+        month of the baseline and is zero before it. With ``from_series_start=True``
+        it cumulates from the first month of the series, so a record that starts
+        before the baseline (e.g. series from 1950, baseline from 1960) also shows
+        the pre-baseline months. The standardization is unchanged: only the
+        starting month of the running sum moves.
+
+        The choice is stored in ``self.cdn_from_series_start`` and kept when the
+        CDN is recomputed later (e.g. by ``Streamflow.gap_filling``).
+
+        Args:
+            from_series_start (bool): False (default) = start at the baseline;
+                True = start at the first month of the series.
+        """
+        self.cdn_from_series_start = bool(from_series_start)
+        self.CDN = self._calculate_CDN()
+        start = (f"{int(self.m_cal[0, 0]):02d}/{int(self.m_cal[0, 1])} (series start)"
+                 if self.cdn_from_series_start else
+                 f"{self.start_baseline_year} (baseline start)")
+        if getattr(self, 'verbose', True):
+            print(f"CDN recomputed from {start}.")
 
     def normal_values(self):
         """
@@ -2145,7 +2182,7 @@ class BaseDroughtAnalysis:
         # Convert to total volume (m³) by multiplying by the mean seconds per month,
         # taken over the months actually inside the window ending at each timestep
         # (not a fixed 12-month mean): the same calendar convention as
-        # volume_anomaly_rolling, which this method is compared against. The mean,
+        # observed_anomaly, which this method is compared against. The mean,
         # not the sum, is used because the deficit is
         # una somma di portate medie mensili: distribuendolo uniformemente sui `window`
         # mesi, il volume è deficit * (secondi totali / window).
@@ -2175,9 +2212,7 @@ class BaseDroughtAnalysis:
 
         Note: this method used to run a rolling OLS regression over `self.CDN`;
         regression p-values on a cumulative sum are spurious by construction, so
-        it now returns exactly what the figure draws. For a significance test of
-        a sustained wet/dry phase use `utils.statistics._rolling_phase_test`,
-        which tests the mean of SPI-1 over a window against zero.
+        it now returns exactly what the figure draws.
 
         Parameters
         ----------
@@ -2214,8 +2249,7 @@ class BaseDroughtAnalysis:
                 "find_trends(var=...) is no longer supported: the reverse SPI is "
                 "defined against this object's own fitted distributions, so an "
                 "external series has no deficit to report. Build a DroughtScan "
-                "object around that series instead, or use "
-                "utils.statistics._rolling_phase_test for a level test."
+                "object around that series instead."
             )
         if window is not None:
             import warnings
@@ -2252,7 +2286,7 @@ class BaseDroughtAnalysis:
                           "anomaly_masked": masked, "unit": unit}
         return results
 
-    def volume_anomaly_rolling(self, window):
+    def observed_anomaly(self, window):
         """
         Compute the observed cumulative water deficit/surplus over a moving window
         by direct summation of monthly anomalies.
@@ -2264,7 +2298,7 @@ class BaseDroughtAnalysis:
         window, without any statistical transformation.
 
         This is the direct, observation-based counterpart to `deficit_from_spi`:
-        `volume_anomaly_rolling` measures how many real cubic metres / millimetres
+        `observed_anomaly` measures how many real cubic metres / millimetres
         were missing or in excess (the quantity relevant for water-balance and
         reservoir-management purposes), whereas `deficit_from_spi` measures the
         statistical rarity of the accumulated anomaly. The two are strongly
@@ -2313,6 +2347,13 @@ class BaseDroughtAnalysis:
             anomaly[i] = np.sum(delta_per_month[i - window + 1: i + 1])
 
         return anomaly
+
+    def volume_anomaly_rolling(self, window):
+        """Deprecated alias of `observed_anomaly` (renamed in 4.1.0)."""
+        import warnings
+        warnings.warn("volume_anomaly_rolling() is deprecated; use observed_anomaly().",
+                      DeprecationWarning, stacklevel=2)
+        return self.observed_anomaly(window)
     # =====================================================================
     # other
     # =====================================================================
@@ -2645,7 +2686,7 @@ class BaseDroughtAnalysis:
                 continue
             res = _run_benchmark(driver, target, season_mask=idx)
             res['sample_number'] = int(np.count_nonzero(idx))
-            print(f" Season {name}: best R²_adj={res['R2_adj'][res['optimal_K'] - 1]:.3f} "
+            print(f" Season {name}: best R²_adj={res['R2_adj'][res['optimal_K'] - 1]:.2f} "
                   f"(K={res['optimal_K']})")
             results[name] = res
 
@@ -2878,7 +2919,7 @@ class BaseDroughtAnalysis:
                 print(f" Season {name}: all-NaN R² grid, skipped.")
                 continue
             res['sample_number'] = int(np.count_nonzero(idx))
-            print(f" Season {name}: best R²_adj={res['R2_adj'][res['optimal_K'] - 1]:.3f} "
+            print(f" Season {name}: best R²_adj={res['R2_adj'][res['optimal_K'] - 1]:.2f} "
                   f"(K={res['optimal_K']})")
             results[name] = res
 
@@ -3197,7 +3238,7 @@ class BaseDroughtAnalysis:
         if cond_num > 30 and verbose:
             import warnings
             warnings.warn(
-                f"{label}: condition number = {cond_num:.1f} > 30. "
+                f"{label}: condition number = {cond_num:.2f} > 30. "
                 f"Multicollinearity at K={best_K} — beta coefficients may be unstable.",
                 UserWarning
             )
@@ -3256,7 +3297,7 @@ class BaseDroughtAnalysis:
         if cond_num > 30 and verbose:
             import warnings
             warnings.warn(
-                f"Dspi_free: condition number = {cond_num:.1f} > 30. "
+                f"Dspi_free: condition number = {cond_num:.2f} > 30. "
                 f"SPI scales are structurally correlated — beta unstable at K={best_K}.",
                 UserWarning
             )
@@ -3321,7 +3362,7 @@ class BaseDroughtAnalysis:
 
         kernel = BaseDroughtAnalysis._nash_kernel(best['n'], best['k'], best['L'])
         if verbose:
-            print(f"  Nash kernel: R²={best['R2']:.3f}  L={best['L']}  "
+            print(f"  Nash kernel: R²={best['R2']:.2f}  L={best['L']}  "
                   f"n={best['n']:.2f}   τ={best['k']:.2f}")
 
         y_hat = BaseDroughtAnalysis._lag_convolve(driver, kernel, junction_dist)
@@ -3428,7 +3469,7 @@ class BaseDroughtAnalysis:
         h_f = BaseDroughtAnalysis._exp_kernel(best['tau_f'], L_)
         h_s = BaseDroughtAnalysis._exp_kernel(best['tau_s'], L_)
         if verbose:
-            print(f"  IHACRES: R²={best['R2']:.3f}  K={L_}  "
+            print(f"  IHACRES: R²={best['R2']:.2f}  K={L_}  "
                   f"τ_fast={best['tau_f']:.2f}  τ_slow={best['tau_s']:.2f}  "
                   f"α={best['alpha']:.2f}")
 
@@ -3708,7 +3749,7 @@ class BaseDroughtAnalysis:
         vm = np.isfinite(y_hat) & np.isfinite(target)
         X = np.column_stack([y_hat[vm], np.ones(vm.sum())])
         beta, _, _, _ = np.linalg.lstsq(X, target[vm], rcond=None)
-        ax.plot(X @ beta, target[vm], 'o', color='grey', alpha=0.5, label=f'R²={r2:.3f}')
+        ax.plot(X @ beta, target[vm], 'o', color='grey', alpha=0.5, label=f'R²={r2:.2f}')
         lo, hi = target[vm].min(), target[vm].max()
         ax.plot([lo, hi], [lo, hi], '--', color='grey')
         ax.set_xlabel(f'{target_label} simulated')
@@ -4510,12 +4551,12 @@ class BaseDroughtAnalysis:
         if return_data:
             return mm
 
-    def severe_events_old(self, weight_index=None, plot=True, max_events=None, labels=False, unit=None, name=None):
+    def severe_events(self, weight_index=None, plot=True, max_events=None, labels=False, unit=None, name=None):
         """
-        OBSOLETE. Kept only because it is the procedure behind the first
+        DEPRECATED. Kept only because it is the procedure behind the first
         publication of the method (Di Paola et al., 2025), so that those results
-        remain reproducible; do not use it for new analyses. Renamed from
-        `severe_events` on 2026-08-26, pending a replacement.
+        remain reproducible; do not use it for new analyses. It emits a
+        DeprecationWarning (it was temporarily named `severe_events_old`).
 
         Known defects, deliberately left as they were in the published version:
         - the deficit is built from the polynomial `c2r_index` approximation rather
@@ -4529,6 +4570,9 @@ class BaseDroughtAnalysis:
           is treated as the non-drought state), so on Pet/Temperature roughly 84% of the
           record reads as drought.
         """
+        import warnings
+        warnings.warn("severe_events() is deprecated: kept only to reproduce Di Paola et al. "
+                      "(2025); do not use it for new analyses.", DeprecationWarning, stacklevel=2)
         tstartid, tendid, duration, deficit = severe_events_deficits_computation_old(self, weight_index=weight_index)
         if plot == True:
             plot_severe_events(self,
@@ -5068,7 +5112,8 @@ class BaseDroughtAnalysis:
 
         Args:
             spi1 (ndarray): SPI-like series at scale 1.
-            tb1_id (int): index of the first baseline month.
+            tb1_id (int): index of the first cumulated month (the baseline start,
+                or 0 to cumulate from the start of the series).
 
         Returns:
             ndarray: CDN, same length as `spi1`.
@@ -5302,7 +5347,7 @@ class Precipitation(BaseDroughtAnalysis):
         best_k = int(K_range[bk])
         best_w = generate_weights(best_k)[:, bw]
         max_corr = float(R2[bk, bw])
-        print(f"Best R2 = {max_corr:.3f} (k={best_k}, family={wlabel[bw]}) "
+        print(f"Best R2 = {max_corr:.2f} (k={best_k}, family={wlabel[bw]}) "
               f"[{'raw driver' if driver_var == 'P' else self.index_name + '1'} lags]")
 
         if plot:
@@ -5409,16 +5454,37 @@ class Precipitation(BaseDroughtAnalysis):
                 ``r``                : that season's correlation, measured on the baseline
                 ``Qn``               : reference discharge, the value at SQI1 = 0
                 ``Qo``               : observed discharge
-                ``anomaly``          : Qo - Qn, water missing versus a normal month
-                ``Qa``               : discharge the precipitation implies (r * SIDI, native units)
-                ``rain_share``       : Qa - Qn, the part of the anomaly precipitation accounts for
-                ``divergence``       : Qo - Qa, the part it does not
-                ``typical_volume``   : the sqrt(1 - r**2) band, in discharge units
-                ``delivery``         : Qo / Qa, how much the basin returns of what the rain implies
-                ``rain_deficit_k``   : precipitation deficit over the scheme-weighted k months,
-                                       as the sustained discharge delivering the same volume
+                ``anomaly``          : Qo - Qn, observed departure from the climatological norm
+                ``Qa``               : discharge expected from the meteorology encoded in the
+                                       SIDI (r * SIDI, native units)
+                ``expected_anomaly`` : Qa - Qn, the anomaly expected from the meteorology
+                                       encoded in the SIDI
+                ``unexpected_anomaly``: Qo - Qa, the part of the anomaly the SIDI does not
+                                       explain; 0 for an unbiased model and a purely
+                                       meteorological anomaly
+                ``unexpected_anomaly_pct``: 100 * (Qo - Qa) / Qn, the same in percent of the
+                                       discharge expected from climatology (NaN where Qn <= 0)
+                ``delivery_ratio``   : Qo / Qa, how much the basin returns of what the SIDI
+                                       implies (1 = as expected; not bounded by 1)
+                ``residual_sd``      : typical size of the out-of-model residual: one standard
+                                       deviation sqrt(1 - r**2) of what the SIDI does not
+                                       explain, converted to discharge units
+                ``weighted_precip_anomaly_as_flow``: precipitation deficit over the scheme-weighted k months,
+                                       as the sustained discharge (m3/s) delivering the same
+                                       volume (precipitation in mm, area in km2)
+                ``rain_share``, ``divergence``, ``delivery``, ``typical_volume``,
+                ``rain_deficit_k``: deprecated copies of ``expected_anomaly``,
+                                       ``unexpected_anomaly``, ``delivery_ratio``,
+                                       ``residual_sd`` and ``weighted_precip_anomaly_as_flow``,
+                                       kept at the end until 5.0.0
 
-            ``rain_share`` and ``anomaly`` close exactly: ``rain_share + divergence == anomaly``,
+            Units: every discharge column (Qn, Qo, Qa, anomaly, expected_anomaly,
+            unexpected_anomaly, residual_sd) is in the native units of the input
+            streamflow (typically m3/s, but it could be e.g. a river stage);
+            ``weighted_precip_anomaly_as_flow`` is in m3/s, so the two compare directly only when the
+            streamflow is in m3/s. ``df.attrs["units"]`` maps each column to its unit.
+
+            The balance closes exactly: ``expected_anomaly + unexpected_anomaly == anomaly``,
             by algebra and not by estimation.
 
         Raises:
@@ -5428,7 +5494,7 @@ class Precipitation(BaseDroughtAnalysis):
             >>> corr = prec.analyze_correlation_seasonal(flow, seasons=seasons, plot=False)
             >>> prec.set_optimal_SIDI_seasonal(corr, seasons=seasons, overwrite=True)
             >>> df = prec.ds_balance(flow)
-            >>> df.loc['2022', ['anomaly', 'rain_share', 'divergence', 'delivery']]
+            >>> df.loc['2022', ['anomaly', 'expected_anomaly', 'unexpected_anomaly', 'delivery_ratio']]
         """
         import pandas as pd
         from drought_scan.utils.drought_indices import generate_weights
@@ -5576,6 +5642,7 @@ class Precipitation(BaseDroughtAnalysis):
         typical = Qa - Qlow
         with np.errstate(invalid='ignore', divide='ignore'):
             delivery = np.where(Qa > 0, Qo / Qa, np.nan)
+            unexpected_pct = np.where(Qn > 0, 100.0 * (Qo - Qa) / Qn, np.nan)
 
         # ---- 5. rain deficit, weighted with the same weights as the SIDI ------
         # mm accumulated over j months -> equivalent mean discharge sustained over
@@ -5609,12 +5676,33 @@ class Precipitation(BaseDroughtAnalysis):
             'Qo': Qo,
             'anomaly': Qo - Qn,
             'Qa': Qa,
+            'expected_anomaly': Qa - Qn,
+            'unexpected_anomaly': Qo - Qa,
+            'unexpected_anomaly_pct': unexpected_pct,
+            'delivery_ratio': delivery,
+            'residual_sd': typical,
+            'weighted_precip_anomaly_as_flow': rain_deficit,
+            # Deprecated names (4.1.0), kept as trailing copies until 5.0.0.
             'rain_share': Qa - Qn,
             'divergence': Qo - Qa,
-            'typical_volume': typical,
             'delivery': delivery,
+            'typical_volume': typical,
             'rain_deficit_k': rain_deficit,
         }, index=pd.to_datetime([f"{y}-{m:02d}-01" for m, y in zip(months, years)]))
+        q_unit = "streamflow native units"
+        out.attrs["units"] = {
+            'k': "months", 'r': "-", 'Qn': q_unit, 'Qo': q_unit, 'anomaly': q_unit,
+            'Qa': q_unit, 'expected_anomaly': q_unit, 'unexpected_anomaly': q_unit,
+            'unexpected_anomaly_pct': "% of Qn", 'delivery_ratio': "-",
+            'residual_sd': q_unit, 'weighted_precip_anomaly_as_flow': "m3/s", 'rain_deficit_k': "m3/s",
+            'rain_share': q_unit, 'divergence': q_unit, 'delivery': "-",
+            'typical_volume': q_unit,
+        }
+        out.attrs["deprecated_columns"] = {
+            'rain_share': 'expected_anomaly', 'divergence': 'unexpected_anomaly',
+            'delivery': 'delivery_ratio', 'typical_volume': 'residual_sd',
+            'rain_deficit_k': 'weighted_precip_anomaly_as_flow',
+        }
 
         if verbose:
             print("#########################################################################")
@@ -5625,12 +5713,17 @@ class Precipitation(BaseDroughtAnalysis):
                   f"{' (seasonal SIDI: per-scheme columns)' if self.is_seasonal_sidi else ''}")
             for name in seasons:
                 r = r_season.get(name, np.nan)
-                print(f"  season {name:12s} k={best_k.get(name)}  r={r:+.3f}  "
-                      f"unexplained sqrt(1-r2)={np.sqrt(max(1 - r ** 2, 0)):.3f}")
-            bl_del = out.loc[baseline, 'delivery'].dropna()
+                print(f"  season {name:12s} k={best_k.get(name)}  r={r:+.2f}  "
+                      f"residual sd sqrt(1-r2)={np.sqrt(max(1 - r ** 2, 0)):.2f}")
+            bl_del = out.loc[baseline, 'delivery_ratio'].dropna()
             if len(bl_del):
-                print(f"delivery Qo/Qa on the baseline: median {bl_del.median():.3f}, "
-                      f"10th-90th {bl_del.quantile(.1):.2f}-{bl_del.quantile(.9):.2f}")
+                print(f"delivery_ratio Qo/Qa on the baseline (dimensionless): median "
+                      f"{bl_del.median():.2f}, 10th-90th "
+                      f"{bl_del.quantile(.1):.2f}-{bl_del.quantile(.9):.2f}")
+            print("units: Qn, Qo, Qa, anomaly, expected_anomaly, unexpected_anomaly and "
+                  "residual_sd in streamflow native units; unexpected_anomaly_pct in % of Qn; "
+                  "weighted_precip_anomaly_as_flow in m3/s; r and delivery_ratio dimensionless. "
+                  "rain_share, divergence, delivery, typical_volume and rain_deficit_k are deprecated copies.")
             print("#########################################################################")
 
         return out
@@ -5675,7 +5768,7 @@ class Precipitation(BaseDroughtAnalysis):
         Example:
             >>> corr = prec.analyze_correlation_seasonal(flow, seasons=seasons, plot=False)
             >>> balances = prec.ds_balance_all_schemes(flow, corr, seasons)
-            >>> balances["geodw"].loc['2022', ['anomaly', 'rain_share', 'divergence']]
+            >>> balances["geodw"].loc['2022', ['anomaly', 'expected_anomaly', 'unexpected_anomaly']]
         """
         wlabel = list(WEIGHT_LABELS)
         K_range = np.arange(1, self.spi_like_set.shape[0] + 1)
@@ -6236,7 +6329,7 @@ class Streamflow(BaseDroughtAnalysis):
             ax.set_ylabel('Discharge  [units of self.ts]')
             ax.set_title(
                 f'Baseflow separation — IH method (Gustard et al., 1992)\n'
-                f'BFI = {bfi:.3f}   |   block size = {block_size} days'
+                f'BFI = {bfi:.2f}   |   block size = {block_size} days'
             )
             ax.legend(loc='upper right', fontsize=9)
             ax.grid(True, linestyle='--', alpha=0.4)

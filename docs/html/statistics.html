@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistical diagnostics · DroughtScan guide</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="layout">
+<nav class="wiki" aria-label="Guide"></nav>
+<main>
+<h1>Statistical Diagnostics &amp; Distribution Fitting Tools</h1>
+<p class="sommario">Drought-Scan includes a set of statistical tools for assessing distributional assumptions, quantifying goodness-of-fit, and standardizing hydroclimatic time series.</p>
+<p>These tools support:</p>
+<ul>
+  <li>SPI / SPEI / SQI design and debugging</li>
+  <li>baseline evaluation and distribution selection</li>
+  <li>exploratory data analysis and quality control</li>
+  <li>local tuning of parametric transforms</li>
+</ul>
+<p>All functions are <b>generic</b>: they accept any 1-D dataset (monthly precipitation, PET, streamflow, groundwater levels, residuals, etc.).</p>
+
+<h2 id="diagnose-zoom-act">Overview of the pipeline</h2>
+<p>The statistics module is organized as a <b>three-stage pipeline</b>:</p>
+<ol class="passi">
+  <li><b>Diagnose</b>→ <code>test_standardization()</code> fits all four distribution families (Gaussian, Gamma, Pearson III, KDE) and recommends the best one.</li>
+  <li><b>Zoom</b>→ <code>fit_distribution_stats()</code> fits a <i>single</i> distribution of your choice and returns detailed goodness-of-fit statistics.</li>
+  <li><b>Act</b>→ <code>standardize_data()</code> transforms the raw data into standard-normal scores (z-scores) using the Probability Integral Transform (PIT).</li>
+</ol>
+<p>Additional utilities:</p>
+<ul>
+  <li><code>plot_cdf_comparison()</code> — standalone visual diagnostic (empirical vs theoretical CDF/PDF).</li>
+  <li><code>find_overlap()</code> — find the common temporal window between two calendar arrays.</li>
+</ul>
+
+<h2 id="test-standardization">test_standardization</h2>
+<p>Fits <b>all four</b> distribution families to the input data and selects the best one based on objective criteria. This replaces any rule-based heuristic: the recommendation comes directly from the data.</p>
+<p>The four families always evaluated are:</p>
+<ul>
+  <li><b>Gaussian</b> (normal)</li>
+  <li><b>Gamma</b></li>
+  <li><b>Pearson type III</b></li>
+  <li><b>Gaussian KDE</b> (non-parametric, Silverman bandwidth)</li>
+</ul>
+<p><b>Selection rule: gate, then rank.</b></p>
+<ol class="passi">
+  <li><b>Gate</b>a family is <i>admitted</i> when its bootstrap KS p-value (<code>KS_p_value_bootstrap</code>) is ≥ 0.05. Below that the fit is rejected and cannot be recommended, whatever its mean error.</li>
+  <li><b>Rank</b>among the admitted families, the lowest mean point-by-point CDF deviation (<code>error_percent</code>) wins. Unlike the KS statistic, this averages the absolute |fitted − empirical| difference over all observations, so a zero-inflated fit's vertical jump at zero counts in proportion rather than dominating. See <a href="#the-three-criteria">Interpreting the results</a> and the note on <a href="#exact-zeros">zero-inflation</a>.</li>
+</ol>
+<p>The p-value decides admission only, never the order: ranking <i>by</i> the p-value picks whichever model is hardest to reject, which on skewed monthly rainfall can be the Gaussian. The bootstrap also charges each family for its own flexibility (a KDE fits any sample tightly, so its own null distribution is compressed and its p-value is harsher), which <code>error_percent</code> alone never does.</p>
+<p>If every family is rejected, the gate is dropped and the ranking falls back to all fitted families. With <code>n_bootstrap=0</code> there are no bootstrap p-values, so nothing can be admitted and the same fallback applies: the recommendation degrades to the plain lowest-error one. <code>"best_by_mean_error"</code> (ranking without the gate) is reported alongside <code>"recommendation"</code>: when the two differ, the gate moved the answer.</p>
+<p><b>Secondary criterion</b>: lowest AIC (Akaike Information Criterion), computed for the three parametric families only (KDE is excluded because no canonical number of parameters is defined).</p>
+<p><b>Reported but not used for <code>recommendation</code></b>: KS statistic <i>D</i> (single worst-point distance, <code>"best_by_KS"</code>) and Anderson–Darling <i>A²</i> (tail-sensitive, <code>"best_by_AD"</code>).</p>
+
+<h3 id="function-signature">Function signature</h3>
+<pre><code>from drought_scan.utils.statistics import test_standardization
+
+result = test_standardization(
+    data,
+    groups=None,
+    shift_for_gamma=False,
+    plot=True,
+    n_bootstrap=500,
+    seed=None,
+    verbose=True
+)</code></pre>
+<div class="tab"><table>
+<tr><th>Parameter</th><th>Type, default</th><th>Meaning</th></tr>
+<tr><td><code>data</code></td><td>array-like</td><td>1-D numeric dataset. Temporal aggregation (e.g., SPI-3/6/12) must be performed <b>before</b> calling this function — results reflect the input scale as-is.</td></tr>
+<tr><td><code>groups</code></td><td>array-like or <code>None</code>, optional</td><td>Grouping labels (e.g., months, seasons). Same length as <code>data</code>. If provided, the analysis is run independently per group.</td></tr>
+<tr id="shift-for-gamma"><td><code>shift_for_gamma</code></td><td>bool, default <code>False</code></td><td>Add +1 to the strictly-positive part of the data before Gamma fitting. <b>Defaults to <code>False</code> since 4.0.0</b>, because <code>f_spi</code> does not shift: it fits <code>gamma.fit(x[x &gt; 0], floc=0)</code> on the raw positive part, carrying the exact zeros in <code>qq</code> instead. With the old default of <code>True</code>, this function scored a Gamma fitted on <code>x + 1</code> — a different model from the one the library would actually apply, which is precisely what it exists to judge. It has nothing to do with zeros (see <a href="#exact-zeros">Handling exact zeros</a>); leave it <code>False</code> unless you are reproducing a legacy shifted fit.</td></tr>
+<tr><td><code>plot</code></td><td>bool, default <code>True</code></td><td>Generate empirical vs theoretical CDF/PDF comparison figures (all four families overlaid, best highlighted).</td></tr>
+<tr><td><code>n_bootstrap</code></td><td>int, default <code>500</code></td><td>Parametric-bootstrap replicates behind the Lilliefors-corrected KS and AD p-values. <b>On by default since the gate needs them</b>: with <code>0</code> no family can be admitted and the rule degrades to the plain lowest-error one. 500 costs about 2 s per group of ~30 values, per family; the ranking is already stable at 100 if you need it lighter.</td></tr>
+<tr><td><code>seed</code></td><td>int or <code>None</code></td><td>Random seed for bootstrap reproducibility.</td></tr>
+<tr><td><code>verbose</code></td><td>bool, default <code>True</code></td><td>Print one block per group: the winning family, and which of the others are admitted or rejected by the gate (with their bootstrap p-values).</td></tr>
+</table></div>
+<p>For example (February, Po precipitation, whole record):</p>
+<pre class="uscita"><code>-- standardization | 2 | n=149 --
+   winner:            kde       err 0.92%   KS p_boot 0.618
+   admitted (p&gt;=0.05): gamma 0.782, pearson3 0.776, kde 0.618   [3/4 | non-preferred 2/3]
+   rejected (p&lt;0.05):  gaussian 0.000</code></pre>
+<p>The winner is not the family with the highest p-value: the p-value only admits, <code>error_percent</code> ranks.</p>
+<div class="box nota"><b>Which sample to pass</b><p>This function judges whatever you hand it. To choose a <code>calculation_method</code> for a DroughtScan object, pass the <b>baseline</b> slice of the series — that is the period <code>f_spi</code>/<code>f_kde</code> calibrate the fit, the zero-inflation fraction and the log decision on. The diagnostics report does this for you. By hand:</p>
+<pre><code>bl = ((ds.m_cal[:, 1] &gt;= ds.start_baseline_year) &amp;
+      (ds.m_cal[:, 1] &lt;= ds.end_baseline_year))
+test_standardization(ds.ts[bl], groups=ds.m_cal[bl, 0])</code></pre>
+<p><code>n_sample</code> in each fit (and the <code>n=</code> field of the printed report) tells you which sample the fit actually used.</p></div>
+
+<h3 id="what-it-returns">Returns</h3>
+<p>If <code>groups</code> is <code>None</code> — a dictionary:</p>
+<div class="tab"><table>
+<tr><th>Key</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>"skewness"</code></td><td>float</td><td>Sample skewness</td></tr>
+<tr><td><code>"normality_p_value"</code></td><td>float</td><td>p-value from D'Agostino &amp; Pearson test</td></tr>
+<tr><td><code>"fits"</code></td><td>dict</td><td><code>{family: fit_dict}</code> for all four families</td></tr>
+<tr><td><code>"best_by_mean_error"</code></td><td>str</td><td>Family with lowest mean point-by-point CDF deviation</td></tr>
+<tr><td><code>"best_by_KS"</code></td><td>str</td><td>Family with lowest KS statistic</td></tr>
+<tr><td><code>"best_by_AD"</code></td><td>str</td><td>Family with lowest Anderson–Darling statistic (tail-sensitive)</td></tr>
+<tr><td><code>"best_by_AIC"</code></td><td>str</td><td>Family with lowest AIC (parametric only)</td></tr>
+<tr><td><code>"recommendation"</code></td><td>str</td><td>Primary recommendation: lowest <code>error_percent</code> among the families admitted by the gate</td></tr>
+</table></div>
+<p>Each entry in <code>"fits"</code> is a dictionary with keys: <code>distribution</code>, <code>params</code>, <code>n_sample</code>, <code>KS_statistic</code>, <code>KS_p_value</code>, <code>AD_statistic</code>, <code>log_likelihood</code>, <code>AIC</code>, <code>k_params</code>, <code>error_percent</code>. If <code>n_bootstrap &gt; 0</code>, also <code>KS_p_value_bootstrap</code> and <code>AD_p_value_bootstrap</code>.</p>
+<p>If <code>groups</code> is provided — a nested dictionary: <code>{group_label: &lt;same dict as above&gt;}</code>.</p>
+<div class="box nota"><b>Note on KS and AD p-values</b><p>When parameters are estimated from the same sample (MLE), classical KS (and AD) p-values are anti-conservative (Lilliefors 1967; Stephens 1974). The statistics themselves remain valid distance metrics. The bootstrap-corrected p-values (<code>n_bootstrap &gt; 0</code>, default 500) are the ones the gate uses; for formal inference, use <code>n_bootstrap ≥ 999</code>.</p></div>
+
+<h3 id="why-not-the-ks-winner">Why the recommendation is not the KS winner (changed in 4.0.0)</h3>
+<p>The KS statistic <i>D</i> is the single <b>worst</b> point of disagreement. A zero-inflated fit (gamma/kde on a month with exact zeros) has a genuine vertical jump of height <code>qq</code> at <i>x</i> = 0, and <i>D</i> latches onto that jump: it returns ≈ <code>qq</code> however well the curve tracks the data everywhere else. It is therefore not just "less discriminating" on such samples — it stops ranking the families at all, and hands the win to whichever family has no jump to be penalised for. Measured on a synthetic gamma sample:</p>
+<div class="tab"><table>
+<tr><th class="n">zero fraction</th><th class="n">gaussian</th><th class="n">gamma</th><th class="n">pearson3</th><th class="n">kde</th><th>winner by <i>D</i></th></tr>
+<tr><td class="n">0.00</td><td class="n">0.165</td><td class="n">0.047</td><td class="n">0.043</td><td class="n"><b>0.029</b></td><td><code>kde</code> <span class="etichetta fatto">✓</span></td></tr>
+<tr><td class="n">0.12</td><td class="n">0.170</td><td class="n">0.123</td><td class="n">0.123</td><td class="n">0.123</td><td><code>pearson3</code> <span class="etichetta">tie</span></td></tr>
+<tr><td class="n">0.31</td><td class="n"><b>0.221</b></td><td class="n">0.315</td><td class="n">0.315</td><td class="n">0.315</td><td><code>gaussian</code> <span class="etichetta proposto">✗</span></td></tr>
+</table></div>
+<p><code>"recommendation"</code> therefore ranks on <code>error_percent</code>, the <b>mean</b> deviation over all observations, where the tie at zero counts in proportion instead of dominating (among the families admitted by the gate). <i>D</i> is still reported alongside; on samples with no exact zeros the two criteria agree.</p>
+
+<h3 id="exact-zeros">Handling exact zeros (zero-inflation)</h3>
+<p>Real precipitation series routinely have exact zeros (dry months/days). Gaussian and Pearson III have no special handling for them (matching <code>f_zscore</code>/<code>f_spei</code>, which don't either — real-valued data isn't naturally zero-inflated). <b>Gamma</b> and <b>KDE</b> use the same zero-inflation mixture as <code>f_spi</code>/<code>f_kde</code> (<code>drought_indices.py</code>), so a <code>test_standardization</code>/<code>fit_distribution_stats</code> call is always directly comparable to what those two functions would actually do:</p>
+<ul>
+  <li><code>qq = P(X = 0)</code>, the empirical fraction of exact zeros in the sample.</li>
+  <li>The continuous family (Gamma or KDE) is fitted on the <b>strictly-positive subset only</b> — zeros are masked out, never shifted into the fit or left in.</li>
+  <li><code>H(x) = qq</code> for <code>x &lt;= 0</code>, <code>H(x) = qq + (1 - qq) * G(x)</code> for <code>x &gt; 0</code>, where <code>G</code> is the continuous family's CDF.</li>
+</ul>
+<p><code>params["qq"]</code> is present for <code>"gamma"</code> and <code>"kde"</code> fits (<code>0.0</code> — i.e. absent in practice — for <code>"gaussian"</code>/<code>"pearson3"</code>). If you build a <code>params</code> dict by hand (rather than from <code>_fit_single_dist</code>/<code>fit_distribution_stats</code>) and pass it to <code>plot_cdf_comparison</code>, a missing <code>"qq"</code> key is treated as <code>0.0</code> — no zero-inflation — so include it explicitly if the data has exact zeros.</p>
+
+<h3 id="example-usage">Example usage</h3>
+<pre><code>import numpy as np
+import drought_scan as DS
+from drought_scan.utils.statistics import test_standardization
+
+# --- Load data ---
+shape_path = 'tests/data/bacino_pontelagoscuro.shp'
+prec_path  = 'tests/data/LAPrec1871.v1.1.nc'
+
+ds = DS.Precipitation(
+    prec_path=prec_path,
+    shape_path=shape_path,
+    start_baseline_year=1900,
+    end_baseline_year=1950,
+    basin_name='Po'
+)
+
+# --- Single-month analysis (e.g., August) ---
+month = 8
+ii = np.where(ds.m_cal[:, 0] == month)
+data = ds.ts[ii]
+
+result = test_standardization(data)
+
+print("Recommended family:", result["recommendation"])
+print("Best by AIC:",        result["best_by_AIC"])
+
+# Access KS statistic and mean CDF error for each family
+for family, fit in result["fits"].items():
+    if fit is not None:
+        print(f"  {family}: D={fit['KS_statistic']:.2f}, "
+              f"err={fit['error_percent']:.2f}%")
+
+# --- Grouped analysis (by month) ---
+results_by_month = test_standardization(ds.ts, groups=ds.m_cal[:, 0])
+
+# Check recommendation for January and July
+print("January:", results_by_month[1]["recommendation"])
+print("July:",    results_by_month[7]["recommendation"])</code></pre>
+<!--fig:test_standardization--><pre class="uscita"><code>-- standardization | all | n=149 --
+   winner:            kde       err 0.80%   KS p_boot 0.744
+   admitted (p&gt;=0.05): gaussian 0.308, gamma 0.848, pearson3 0.936, kde 0.744   [4/4 | non-preferred 3/3]
+   rejected (p&lt;0.05):  -
+Recommended family: kde
+Best by AIC: gamma
+  gaussian: D=0.06, err=2.23%
+  gamma: D=0.04, err=1.27%
+  pearson3: D=0.03, err=1.03%
+  kde: D=0.03, err=0.80%
+January: kde
+July: kde</code></pre>
+<figure class="fig"><img src="img/test_standardization.png" alt="" loading="lazy"><figcaption><code>test_standardization(data)</code> on August precipitation. The twelve per-month report blocks of the grouped call are omitted from the output.</figcaption></figure><!--/fig:test_standardization-->
+
+<h3 id="the-three-criteria">Interpreting the results: KS vs AD vs AIC</h3>
+<p>It is normal for <code>best_by_mean_error</code>, <code>best_by_KS</code>, <code>best_by_AD</code> and <code>best_by_AIC</code> to disagree. They measure different things:</p>
+<div class="tab"><table>
+<tr><th>Criterion</th><th>What it measures</th></tr>
+<tr><td><b>KS statistic <i>D</i></b></td><td>measures the maximum pointwise distance between the empirical and theoretical CDF. It is sensitive to the <i>worst local mismatch</i> — a distribution can fit 95% of the data perfectly but score poorly if one tail diverges.</td></tr>
+<tr><td><b>AD statistic <i>A²</i></b></td><td>(Anderson–Darling) is computed over the same fitted CDF, with a 1/[F(1−F)] weighting that makes it sensitive to the <b>tails</b>.</td></tr>
+<tr><td><b>AIC</b></td><td>evaluates the overall likelihood of the data under the fitted model, penalized by the number of parameters. It rewards <i>global</i> fit and parsimony.</td></tr>
+</table></div>
+<p>A practical example: if Gamma has D = 0.08 and Pearson III has D = 0.21 but lower AIC, it means Pearson III explains the bulk of the data marginally better in a likelihood sense, but has a much worse worst-case mismatch in the tails.</p>
+<div class="box nota"><b>Rule of thumb for drought indices</b><p>prefer <code>"recommendation"</code>. SPI/SPEI are built on the CDF transform, so the CDF shape matters more than overall likelihood. A distribution that deviates in the tails will distort exactly the extreme events you are trying to detect.</p></div>
+<p><code>error_percent</code> is a <b>different, milder</b> summary than <code>KS_statistic</code>: instead of the worst-case/max deviation (a single point), it averages the absolute deviation between the fitted and empirical CDF <b>point by point</b>, over every observed value (<code>error_percent</code> = 100 x mean deviation). A family can have a low <code>error_percent</code> (good on average) yet a mediocre <code>KS_statistic</code> (one bad tail point) — the two intentionally answer different questions ("how good on average" vs "how bad in the worst case"). The recommendation uses both roles: the bootstrap KS p-value to reject inadequate fits, <code>error_percent</code> to rank the ones that survive.</p>
+
+<h2 id="fit-distribution-stats">fit_distribution_stats</h2>
+<p>Fits a <b>single specified distribution</b> and returns detailed goodness-of-fit statistics. Use this after <code>test_standardization</code> to zoom in on a specific family, or to compare two families head-to-head via KS and AIC.</p>
+<pre><code>from drought_scan.utils.statistics import fit_distribution_stats
+
+stats = fit_distribution_stats(
+    data,
+    dist="gamma",
+    groups=None,
+    shift_for_gamma=False,
+    plot=True,
+    n_bootstrap=500,
+    seed=None,
+    verbose=True
+)</code></pre>
+<div class="tab"><table>
+<tr><th>Parameter</th><th>Meaning</th></tr>
+<tr><td><code>data</code></td><td>array-like — input dataset.</td></tr>
+<tr><td><code>dist</code></td><td><code>{"gaussian", "gamma", "pearson3", "kde"}</code>, default <code>"gamma"</code> — target distribution.</td></tr>
+<tr><td><code>groups</code></td><td>array-like or <code>None</code> — grouping labels.</td></tr>
+<tr><td><code>shift_for_gamma</code></td><td>bool, default <code>False</code> — add +1 to the strictly-positive part before Gamma fitting (zeros are handled separately, see <a href="#exact-zeros">Handling exact zeros</a>).</td></tr>
+<tr><td><code>plot</code></td><td>bool, default <code>True</code> — show empirical vs theoretical CDF/PDF for the chosen distribution.</td></tr>
+<tr><td><code>n_bootstrap</code></td><td>int, default <code>500</code> — Lilliefors-corrected KS and AD p-values; pass <code>0</code> to skip them.</td></tr>
+<tr><td><code>verbose</code></td><td>bool, default <code>True</code> — print a one-line summary per group, e.g. <code>gamma - n=149, err 1.10%, KS(D,max)=0.0412, AD(A²)=0.178</code>.</td></tr>
+<tr><td><code>seed</code></td><td>int or <code>None</code> — random seed.</td></tr>
+</table></div>
+<p>If <code>groups</code> is <code>None</code> — a dictionary:</p>
+<div class="tab"><table>
+<tr><th>Key</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>"distribution"</code></td><td>str</td><td>Distribution name</td></tr>
+<tr><td><code>"skewness"</code></td><td>float</td><td>Sample skewness</td></tr>
+<tr><td><code>"normality_p_value"</code></td><td>float</td><td>p-value from normality test</td></tr>
+<tr><td><code>"params"</code></td><td>dict</td><td>Fitted parameters (see below)</td></tr>
+<tr><td><code>"KS_statistic"</code></td><td>float</td><td>KS test statistic</td></tr>
+<tr><td><code>"KS_p_value"</code></td><td>float</td><td>Classical KS p-value</td></tr>
+<tr><td><code>"KS_p_value_bootstrap"</code></td><td>float</td><td>Bootstrap-corrected p-value (if <code>n_bootstrap&gt;0</code>)</td></tr>
+<tr><td><code>"AD_statistic"</code></td><td>float</td><td>Anderson–Darling <i>A²</i> (tail-sensitive)</td></tr>
+<tr><td><code>"AD_p_value_bootstrap"</code></td><td>float</td><td>Bootstrap-corrected AD p-value (if <code>n_bootstrap&gt;0</code>)</td></tr>
+<tr><td><code>"n_sample"</code></td><td>int</td><td>Number of finite values the fit used</td></tr>
+<tr><td><code>"log_likelihood"</code></td><td>float</td><td>Sum of log-PDF values</td></tr>
+<tr><td><code>"AIC"</code></td><td>float</td><td>Akaike Information Criterion (<code>NaN</code> for KDE)</td></tr>
+<tr><td><code>"k_params"</code></td><td>int</td><td>Number of estimated parameters (<code>None</code> for KDE)</td></tr>
+<tr><td><code>"error_percent"</code></td><td>float</td><td>Point-by-point mean <code>|fitted CDF − empirical CDF|</code>, x100 — NOT derived from <code>KS_statistic</code> (see <a href="#the-three-criteria">Interpreting the results</a>)</td></tr>
+</table></div>
+<p><b><code>params</code> structure by distribution:</b></p>
+<div class="tab"><table>
+<tr><th>Distribution</th><th><code>params</code></th></tr>
+<tr><td>Gamma</td><td><code>{"shape", "loc", "scale", "shift_applied", "qq"}</code></td></tr>
+<tr><td>Pearson III</td><td><code>{"shape", "loc", "scale"}</code></td></tr>
+<tr><td>Gaussian</td><td><code>{"mu", "sigma"}</code></td></tr>
+<tr><td>KDE</td><td><code>{"bw_method", "h", "xb", "qq", "log_transform", "n_fit"}</code> — <code>xb</code>/<code>h</code> are the exact fit ingredients (baseline sample and bandwidth), the same ones <code>f_kde</code> stores in its own <code>out_params</code>; <code>qq</code>/<code>log_transform</code> are needed to reproduce the CDF exactly (see <a href="#exact-zeros">Handling exact zeros</a>).</td></tr>
+</table></div>
+<p>If <code>groups</code> is provided — <code>{group_label: &lt;same dict&gt;}</code>.</p>
+<pre><code>from drought_scan.utils.statistics import fit_distribution_stats
+
+# Fit Gamma to February precipitation
+month = 2
+ii = np.where(ds.m_cal[:, 0] == month)
+data = ds.ts[ii]
+
+stats_gamma = fit_distribution_stats(data, dist="gamma")
+print("KS statistic:", stats_gamma["KS_statistic"])
+print("AIC:", stats_gamma["AIC"])
+print("Fitted params:", stats_gamma["params"])
+
+# Compare Gamma vs Pearson III via AIC
+stats_p3 = fit_distribution_stats(data, dist="pearson3")
+print(f"Gamma AIC: {stats_gamma['AIC']:.1f}  vs  Pearson III AIC: {stats_p3['AIC']:.1f}")
+
+# Fit Gamma separately for each calendar month
+stats_by_month = fit_distribution_stats(
+    ds.ts, dist="gamma", groups=ds.m_cal[:, 0]
+)</code></pre>
+<!--fig:fit_distribution--><pre class="uscita"><code>gamma - n=149, err 1.10%, KS(D,max)=0.0412, AD(A²)=0.178
+KS statistic: 0.041178182183615464
+AIC: 1486.4215573611068
+Fitted params: {&#x27;shape&#x27;: 1.579037185079241, &#x27;loc&#x27;: 0, &#x27;scale&#x27;: np.float64(35.62515396843581), &#x27;shift_applied&#x27;: False, &#x27;qq&#x27;: 0.0}
+pearson3 - n=149, err 1.08%, KS(D,max)=0.0422, AD(A²)=0.183
+Gamma AIC: 1486.4  vs  Pearson III AIC: 1488.3</code></pre>
+<figure class="fig"><img src="img/fit_distribution.png" alt="" loading="lazy"><figcaption><code>fit_distribution_stats(data, dist="gamma")</code> on February precipitation.</figcaption></figure><!--/fig:fit_distribution-->
+
+<h2 id="standardize-data">standardize_data</h2>
+<p>Transforms raw data into <b>standard-normal scores</b> (z-scores) using the Probability Integral Transform (PIT). This is the same logic underlying SPI (McKee 1993) and SPEI (Vicente-Serrano 2010):</p>
+<ol class="passi">
+  <li>Fit the recommended distribution to the data.</li>
+  <li>Map each observation <i>x</i> → <i>p</i> = F(<i>x</i>) (CDF value ∈ (0, 1)).</li>
+  <li>Map <i>p</i> → <i>z</i> = Φ⁻¹(<i>p</i>) (standard-normal quantile).</li>
+</ol>
+
+<h3 id="when-to-use-standardize-data">When to use standardize_data vs re-initializing a DroughtScan object</h3>
+<p>There are <b>two distinct workflows</b> depending on your goal:</p>
+<div class="confronto">
+<div>
+  <h4>Workflow A — Within DroughtScan</h4>
+  <p class="sotto">recommended for drought indices</p>
+  <p>The distribution used for SPI/SPEI/SQI is controlled by the <code>calculation_method</code> parameter at initialization.</p>
+</div>
+<div>
+  <h4>Workflow B — Standalone</h4>
+  <p class="sotto">for arbitrary data</p>
+  <p>Use <code>standardize_data</code> when you need to standardize a time series that is <i>not</i> managed by a DroughtScan object (e.g., groundwater levels, soil moisture, temperature anomalies, or any external dataset).</p>
+</div>
+</div>
+<p>Available calculation methods: <code>f_kde</code> (KDE, the default), <code>f_spi</code> (zero-inflated Gamma), <code>f_spei</code> (Pearson III), <code>f_zscore</code> (Gaussian). A method of your own can be added with <code>drought_scan.utils.drought_indices.register_standardization</code> (see <a href="index-families.html#your-own-method">Index families</a>): it then works everywhere a built-in one does.</p>
+
+<h3 id="standardize-data-signature">Function signature</h3>
+<pre><code>from drought_scan.utils.statistics import standardize_data
+
+result = standardize_data(
+    data,
+    analysis_result,
+    groups=None,
+    plot=True
+)</code></pre>
+<div class="tab"><table>
+<tr><th>Parameter</th><th>Meaning</th></tr>
+<tr><td><code>data</code></td><td>array-like — original (non-standardized) values.</td></tr>
+<tr><td><code>analysis_result</code></td><td>dict — output of <code>test_standardization()</code>. If <code>groups</code> was used, it must be the corresponding nested dict.</td></tr>
+<tr><td><code>groups</code></td><td>array-like or <code>None</code> — same grouping vector used in <code>test_standardization()</code>. Each group is standardized independently.</td></tr>
+<tr><td><code>plot</code></td><td>bool, default <code>True</code> — diagnostic scatter (original vs z-scores) and histogram of z-scores vs N(0,1) reference.</td></tr>
+</table></div>
+<div class="tab"><table>
+<tr><th>Key</th><th>Type</th><th>Description</th></tr>
+<tr><td><code>"z_scores"</code></td><td>ndarray</td><td>Standardized values (NaN preserved)</td></tr>
+<tr><td><code>"distribution"</code></td><td>str / dict</td><td>Distribution used (str if ungrouped, dict if grouped)</td></tr>
+<tr><td><code>"params"</code></td><td>dict</td><td>Fitted parameters (or <code>{group: params}</code>)</td></tr>
+<tr><td><code>"cdf_values"</code></td><td>ndarray</td><td>Intermediate CDF values F(x)</td></tr>
+<tr><td><code>"recommendation"</code></td><td>str / dict</td><td>Distribution used (same as <code>"distribution"</code>)</td></tr>
+</table></div>
+
+<div class="box esempio"><b>Example — Workflow A (DroughtScan re-initialization)</b>
+<pre><code>import numpy as np
+import drought_scan as DS
+from drought_scan.utils.statistics import test_standardization, fit_distribution_stats
+from drought_scan.utils import f_spi, f_spei, f_zscore, f_kde
+
+# 1. Initialize with the default method (f_kde)
+ds = DS.Precipitation(
+    prec_path='tests/data/LAPrec1871.v1.1.nc',
+    shape_path='tests/data/bacino_pontelagoscuro.shp',
+    start_baseline_year=1900,
+    end_baseline_year=1950,
+    basin_name='Po'
+)
+
+# 2. DIAGNOSE — which distribution fits best, month by month?
+analysis = test_standardization(ds.ts, groups=ds.m_cal[:, 0])
+
+for m in range(1, 13):
+    rec = analysis[m]["recommendation"]
+    D   = analysis[m]["fits"][rec]["KS_statistic"]
+    print(f"  Month {m:2d}: {rec:10s}  (D = {D:.2f})")
+
+# 3. ZOOM — inspect February more closely
+stats_feb = fit_distribution_stats(ds.ts[ds.m_cal[:, 0] == 2], dist="gamma")
+
+# 4. ACT — if the diagnosis suggests a different family, re-initialize
+#    Example: diagnosis recommends Pearson III overall → use f_spei
+ds = DS.Precipitation(
+    prec_path='tests/data/LAPrec1871.v1.1.nc',
+    shape_path='tests/data/bacino_pontelagoscuro.shp',
+    start_baseline_year=1900,
+    end_baseline_year=1950,
+    basin_name='Po',
+    calculation_method=f_spei   # Pearson III
+)</code></pre></div>
+<!--fig:workflow_a--><pre class="uscita"><code>  Month  1: kde         (D = 0.0407)
+  Month  2: kde         (D = 0.0361)
+  Month  3: kde         (D = 0.0496)
+  Month  4: kde         (D = 0.0441)
+  Month  5: kde         (D = 0.0512)
+  Month  6: kde         (D = 0.0401)
+  Month  7: kde         (D = 0.0261)
+  Month  8: kde         (D = 0.0338)
+  Month  9: kde         (D = 0.0425)
+  Month 10: kde         (D = 0.0546)
+  Month 11: kde         (D = 0.0451)
+  Month 12: kde         (D = 0.0342)</code></pre><!--/fig:workflow_a-->
+<div class="box esempio"><b>Example — Workflow B (standalone standardization)</b>
+<pre><code>import numpy as np
+from drought_scan.utils.statistics import test_standardization, standardize_data
+
+# Any 1-D dataset not managed by DroughtScan
+my_data   = ...   # e.g., groundwater levels, soil moisture
+my_months = ...   # grouping vector (e.g., month labels 1–12)
+
+# Diagnose
+analysis = test_standardization(my_data, groups=my_months, plot=False)
+
+# Standardize
+result = standardize_data(my_data, analysis, groups=my_months)
+
+z_scores = result["z_scores"]
+print("Mean z:", np.nanmean(z_scores))    # ≈ 0
+print("Std z:",  np.nanstd(z_scores))     # ≈ 1</code></pre></div>
+
+<h2 id="plot-cdf-comparison">plot_cdf_comparison</h2>
+<p>Standalone visual diagnostic: overlays the <b>empirical CDF</b> and <b>empirical PDF</b> (histogram) with the theoretical curves for a single specified distribution. Useful for inspecting where the KS error is concentrated (lower tail, central body, upper tail).</p>
+<pre><code>from drought_scan.utils.statistics import plot_cdf_comparison
+
+plot_cdf_comparison(
+    data,
+    dist="gamma",
+    params=None,
+    shift_for_gamma=False,
+    unit=None
+)</code></pre>
+<div class="tab"><table>
+<tr><th>Parameter</th><th>Meaning</th></tr>
+<tr><td><code>data</code></td><td>array-like — input dataset.</td></tr>
+<tr><td><code>dist</code></td><td><code>{"gamma", "pearson3", "gaussian"}</code> — distribution family (KDE is not supported by this standalone plot; use <code>fit_distribution_stats(..., dist="kde", plot=True)</code> instead).</td></tr>
+<tr><td><code>params</code></td><td>dict or <code>None</code> — pre-computed parameters from <code>fit_distribution_stats()</code>. If <code>None</code>, parameters are fitted internally (zero-inflation-aware for <code>"gamma"</code>, see <a href="#exact-zeros">Handling exact zeros</a>). If you pass <code>params</code> in yourself for <code>dist="gamma"</code>, include <code>"qq"</code> — a missing key defaults to <code>0.0</code> (no zero-inflation).</td></tr>
+<tr><td><code>shift_for_gamma</code></td><td>bool, default <code>False</code> — consistent with <code>fit_distribution_stats</code>; only used when <code>params=None</code> (internal fitting).</td></tr>
+<tr><td><code>unit</code></td><td>str or <code>None</code> — label for the x-axis (e.g., <code>"mm"</code>, <code>"m³/s"</code>). Defaults to <code>"value"</code>.</td></tr>
+</table></div>
+<pre><code>from drought_scan.utils.statistics import fit_distribution_stats, plot_cdf_comparison
+
+# Fit and inspect
+stats_gamma = fit_distribution_stats(data, dist="gamma", plot=False)
+plot_cdf_comparison(data, dist="gamma", params=stats_gamma["params"], unit="mm")
+
+# Quick check without pre-fitting (params estimated internally)
+plot_cdf_comparison(data, dist="pearson3", unit="mm")</code></pre>
+<!--fig:cdf_comparison--><figure class="fig"><img src="img/cdf_comparison.png" alt="" loading="lazy"><figcaption><code>plot_cdf_comparison(data, dist="gamma", params=stats_gamma["params"], unit="mm")</code>.</figcaption></figure><!--/fig:cdf_comparison-->
+
+<h2 id="suggested-workflow">Suggested workflow</h2>
+<p>A typical diagnostic workflow:</p>
+<ol class="passi">
+  <li><b>Initialize</b>a DroughtScan object with the default <code>calculation_method</code>.</li>
+  <li><b><code>test_standardization</code></b>→ get a data-driven recommendation for the best distribution family, optionally by groups (months, seasons).</li>
+  <li><b><code>fit_distribution_stats</code></b>→ quantify the fit for a specific family (KS, AIC, log-likelihood, parameter estimates). Compare multiple families head-to-head if needed.</li>
+  <li><b><code>plot_cdf_comparison</code></b>→ visual inspection of where the theoretical distribution deviates from the empirical one.</li>
+  <li><b>Act</b><i>Within DroughtScan</i> → re-initialize the object with the appropriate <code>calculation_method</code> (<code>f_kde</code>, <code>f_spi</code>, <code>f_spei</code>, <code>f_zscore</code>, or a registered custom method). <i>Standalone data</i> → use <code>standardize_data()</code> to apply the PIT transform.</li>
+</ol>
+<p>These tools do not enforce any specific decision, but provide a <b>transparent, reproducible, and quantitative basis</b> for choosing how to standardize your hydroclimatic time series.</p>
+<div class="box nota"><b>Note on trend analysis</b><p><code>find_trends()</code> and <code>plot_trends()</code> report the accumulated water deficit/surplus over a moving window, from the reverse SPI — not a trend test (see <a href="deficit.html">Trends and deficit</a>). Do not run a regression on the CDN, which is cumulative.</p></div>
+
+<h2 id="find-overlap">Utility functions: find_overlap</h2>
+<pre><code>from drought_scan.utils import find_overlap
+
+idx1, idx2 = find_overlap(m_cal1, m_cal2)</code></pre>
+<p>Finds the temporal overlap between two calendar arrays <code>(N, 2)</code> with columns <code>[month, year]</code>. Returns index arrays for the overlapping period in each calendar. Raises <code>ValueError</code> if no overlap exists.</p>
+<p>Typical use case: when you have a <code>Precipitation</code> and a <code>Streamflow</code> object initialized from different datasets with different temporal coverages, and you need to extract the common period for joint analysis:</p>
+<pre><code>import drought_scan as DS
+from drought_scan.utils import find_overlap
+
+prec = DS.Precipitation(prec_path=..., shape_path=..., ...)
+flow = DS.Streamflow(start_baseline_year=..., end_baseline_year=..., ...)
+
+idx_p, idx_f = find_overlap(prec.m_cal, flow.m_cal)
+
+# Common-period time series
+prec_common = prec.ts[idx_p]
+flow_common = flow.ts[idx_f]</code></pre>
+</main>
+<aside class="toc"></aside>
+</div>
+<script src="assets/search-index.js"></script>
+<script src="assets/wiki.js"></script>
+</body>
+</html>

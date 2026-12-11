@@ -1,11 +1,56 @@
+# Changelog
+
+## [4.1.0] - 2026-12-11
+
+### Changed
+- `volume_anomaly_rolling` renamed `observed_anomaly`; the old name is kept as a
+  deprecated alias.
+- `severe_events_old` renamed back to `severe_events`, still deprecated (it now
+  emits a DeprecationWarning). No alias for the `_old` name.
+- The guide no longer documents `severe_events` and `c2r_index`.
+- `ds_balance`: columns renamed `rain_share` → `expected_anomaly`,
+  `divergence` → `unexpected_anomaly`, `delivery` → `delivery_ratio`,
+  `typical_volume` → `residual_sd`, `rain_deficit_k` →
+  `weighted_precip_anomaly_as_flow`. The old names stay as trailing copies until
+  5.0.0 (listed in `df.attrs["deprecated_columns"]`).
+
+### Added
+- `recalculate_CDN(from_series_start=False)`: recompute `ds.CDN` from the first
+  month of the series instead of the baseline start. It overwrites `ds.CDN`; the
+  choice is stored in `cdn_from_series_start` and kept by later recomputations
+  (e.g. `gap_filling`). `recalculate_CDN()` restores the default.
+- `ds_balance`: new column `unexpected_anomaly_pct`, the unexpected anomaly in
+  percent of the climatological discharge `Qn`.
+- `ds_balance`: `df.attrs["units"]` gives the unit of each column, and the
+  verbose summary states them; numbers in the summary are printed to 2 decimals.
+
+### Fixed
+- `Balance`: P and PET on grids with different resolution or reference system
+  (e.g. LAPrec + ERA5) raised "After cropping, P and ET grids still have
+  inconsistent dimensions". The basin P − PET is now built from the two
+  basin-aggregated series; the spatial grids are dropped with a warning, so
+  `spatial_sidi`, `spatial_spi` and `plot_spatial` are unavailable on that object.
+- NetCDF import: masked cells (outside the data domain, `_FillValue`) now become
+  NaN instead of leaking the raw fill value (e.g. -999). Negative values are set
+  to zero only for cumulative variables (precipitation, PET), no longer for mean
+  variables such as temperature, which can be legitimately negative.
+- `plot_trends`: the bar legend no longer quotes the neutral-band threshold
+  (`|SPIk| ≥ 0.5`).
+
+### Removed
+- `utils.statistics._rolling_phase_test`: no method called it and it had no test.
+  `find_trends` no longer points to it.
+
 ## [4.0.0] - 2026-10-12
 
 Major version: the SIDI data model, the spatial API and the forward/reverse
 transform pair all changed in ways that break existing code. Migration notes are
 at the end of this section.
 
-The [3.6.2] and [3.7.0] blocks below were never released; their contents ship
-here.
+Versions 3.6.2 and 3.7.0 were never released; their changes ship here. Besides
+the entries below, this includes the fix of `native_to_spi` / `spi_to_native` for
+`f_spei`, which used `gamma.cdf`/`gamma.ppf` on the Pearson III parameters and now
+uses `pearson3.cdf`/`pearson3.ppf` (`f_spi` and `f_zscore` were unaffected).
 
 
 ### Added
@@ -470,66 +515,6 @@ here.
 - `spatial_maps_old`, `_process_grid_point_trends_old`, `spatial_trends()` and the
   `trend_grid` property are removed.
 
-## [3.6.2] - Unreleased
-
-### Added
-- `spatial_sidi`: new `seasonal_params` argument. When passed the output of
-  `set_optimal_SIDI_seasonal`'s `self.seasonal_params`, `K` is automatically
-  resolved to the season-specific `best_k` matching the requested `timestamp`,
-  and a warning reports the corresponding `weight_index` to use for consistent
-  plotting. This allows the spatial SIDI grid to reflect a seasonal optimization
-  that a single global `K` cannot represent.
-- `spatial_sidi`: emits a warning when `K` is left unspecified and `self.optimal_k`
-  is present on the instance (i.e. `set_optimal_SIDI` was called), signalling that
-  the spatial grid is being computed with `self.K` rather than the optimized value,
-  and pointing to `K=self.optimal_k` as the fix.
-
-### Fixed
-- `spatial_trends` (`_process_grid_point_trends`): per-window deficit/surplus at
-  `t_idx` (feeding `trend_grid`, plotted via `plot_spatial(var='CDN', ...)`) is now
-  computed via the exact inverse of the fitted distribution (`norm.cdf(spi) ->
-  distribution.ppf`, same approach as `spi_to_native`), instead of the degree-3
-  polynomial (`c2r`) approximation. The polynomial fit extrapolates poorly in the
-  distribution tails, which was flattening/understating deficit magnitude at pixels
-  with strongly negative SPI at the requested `month_scale`. Dispatches to
-  `gamma.ppf` for `f_spi`, `pearson3.ppf` for `f_spei`, and the linear transform
-  for `f_zscore`; `f_kde` raises `NotImplementedError` (consistent with
-  `spi_to_native`). The `0.0` clip for `|SPI| < 0.5` is unchanged.
-- `native_to_spi` / `spi_to_native`: `f_spei` was incorrectly routed through
-  `gamma.cdf`/`gamma.ppf` using its Pearson III fit parameters (`c, loc, scale`
-  from `pearson3.fit`), mismatching distribution family and parameterization.
-  Now correctly uses `pearson3.cdf`/`pearson3.ppf`. `f_spi` (gamma) and `f_zscore`
-  were unaffected.
-- `spatial_trends`: `windows` now also accepts a single `int` (e.g. `windows=10`)
-  in addition to a list. Previously a bare int raised
-  `TypeError: 'int' object is not iterable` when building `trend_grid`.
-- `plot_spatial(var='CDN', ...)`: raises a clear `ValueError` when the requested
-  `trend_grid[month_scale]` is entirely NaN, instead of letting the error
-  propagate opaquely from matplotlib's colorbar (`pcolormesh` rejecting
-  non-finite `vmin`/`vmax`). This happens when `spatial_trends` was run with
-  `calculation_method=f_kde`, for which the exact deficit/native conversion is
-  not supported (see above) — the new message points to `f_spi`/`f_spei`/
-  `f_zscore` as the fix.
-- `plot_spatial(var='SIDI', ...)`: title now shows the temporal scale (`K=...`)
-  and the weighting scheme spelled out (e.g. "logarithmically decreasing")
-  instead of the bare `weight_index` int, matching the naming used in
-  `user_guide.md`. `spatial_sidi` now stores the `K` it actually ran with in
-  `self.spatial_K`, since it resets `self.K` to its pre-call value on exit —
-  reading `self.K` alone at plot time could report a stale/wrong scale.
-
-### Documentation
-- `spatial_guide.md` §2.6 (new): "Using an optimized SIDI" — documents the
-  supported workflows for aligning `spatial_sidi` with a point-scale SIDI
-  optimization: explicit manual `K`; `set_optimal_SIDI` (picked up automatically);
-  and seasonal, either by passing the raw `analyze_correlation_seasonal` output
-  (with `agg=`) to score it without committing, or by `set_optimal_SIDI_seasonal
-  (overwrite=True)` then a bare `spatial_sidi()`.
-- `spatial_guide.md` §3.1: updated to describe `spatial_trends`'s deficit/surplus
-  computation via the reverse-gamma transform (`deficit_from_spi`-consistent),
-  replacing the previous description based on the linear `std_to_mm`
-  approximation and rolling-trend significance gating.
-
-# Changelog
 ## [3.6.1] - 2026 - 06 - 24
 
 - 

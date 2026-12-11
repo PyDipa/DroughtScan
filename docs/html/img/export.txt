@@ -1,0 +1,6 @@
+Data exported successfully in /var/folders/qq/2mm21qp950v21x09ln06_4hh0000gn/T/tmp3k8yf88m/ with prefix 'Po_basin'
+Po_basin_cdn_SPI.csv
+Po_basin_heatmap_SPI.csv
+Po_basin_m_cal_SPI.csv
+Po_basin_meta_SPI.json
+Po_basin_sidi_SPI.csv

@@ -1,0 +1,2 @@
+/Users/arianna/PyProjects/DroughtScan/drought_scan/utils/visualization.py:747: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show(block=False)
