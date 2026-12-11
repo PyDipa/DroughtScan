@@ -125,7 +125,7 @@ balances = prec.ds_balance_all_schemes(streamflow)  # {scheme label: DataFrame}<
 2019-10-01                           285.67  
 2019-11-01                          2607.47  
 2019-12-01                          1805.05  </code></pre>
-<p class="didascalia">The last six rows of <code>df = prec.ds_balance(streamflow, weight_index=2)</code> (<code>df.tail(6)</code>, deprecated columns dropped). Discharge columns in streamflow native units (m³/s here), <code>unexpected_anomaly_pct</code> in % of <code>Qn</code>, <code>rain_deficit_k</code> in m³/s, <code>r</code> and <code>delivery_ratio</code> dimensionless.</p><!--/fig:ds_balance-->
+<p class="didascalia">The last six rows of <code>df = prec.ds_balance(streamflow, weight_index=2)</code> (<code>df.tail(6)</code>, deprecated columns dropped). Discharge columns in streamflow native units (m³/s here), <code>unexpected_anomaly_pct</code> in % of <code>Qn</code>, <code>weighted_precip_anomaly_as_flow</code> in m³/s, <code>r</code> and <code>delivery_ratio</code> dimensionless.</p><!--/fig:ds_balance-->
 <div class="tab"><table>
 <tr><th>Column</th><th>Meaning</th><th>Units</th></tr>
 <tr class="nuovo"><td><code>month</code>, <code>year</code></td><td>calendar position</td><td>–</td></tr>
@@ -142,6 +142,8 @@ balances = prec.ds_balance_all_schemes(streamflow)  # {scheme label: DataFrame}<
 <tr class="nuovo"><td><code>residual_sd</code></td><td>typical size of the out-of-model residual: one standard deviation <code>√(1 − r²)</code> of what the D(SPI) does not explain, converted to discharge. An <code>unexpected_anomaly</code> smaller than it is within ordinary noise; it also absorbs measurement and model error, so read it as an upper bound on the non-meteorological signal</td><td>streamflow native units (typically m³/s)</td></tr>
 <tr class="nuovo"><td><code>weighted_precip_anomaly_as_flow</code></td><td>precipitation deficit accumulated over the k months of the season's scale with the same weights as the D(SPI), expressed as the mean discharge that would carry the same volume over those months</td><td>m³/s, from prec native units (typically mm) and the basin area in km²</td></tr>
 </table></div>
+<p>The units travel with the result: <code>df.attrs["units"]</code> maps every column to its unit (e.g. <code>df.attrs["units"]["unexpected_anomaly_pct"]</code> → <code>"% of Qn"</code>), and the verbose summary prints them.</p>
+<div class="box nota"><b>Deprecated column names</b><p>Until 5.0.0 the frame also ends with copies of the columns under their pre-4.1.0 names: <code>rain_share</code> (= <code>expected_anomaly</code>), <code>divergence</code> (= <code>unexpected_anomaly</code>), <code>delivery</code> (= <code>delivery_ratio</code>), <code>typical_volume</code> (= <code>residual_sd</code>) and <code>rain_deficit_k</code> (= <code>weighted_precip_anomaly_as_flow</code>). <code>df.attrs["deprecated_columns"]</code> maps each old name to the new one; use the new names in new code.</p></div>
 <div class="box nota"><b>Default weight_index=0</b><p><code>ds_balance</code> defaults to <b><code>weight_index=0</code></b> whatever the calibration, and prints a reminder: no scheme is optimal in every season, so the choice is left explicit. <code>ds_balance_all_schemes</code> computes the balance for all five schemes, each with its own per-season K.</p></div>
 
 <h2 id="baseflow-index">Baseflow Index (Streamflow only)</h2>

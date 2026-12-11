@@ -41,7 +41,7 @@ ENTRIES = [
     ("streamflow-tools.html", 'print("Shape of R² matrix:", R2.shape)', "spi_sqi_corr", "both",
      "<code>prec.spi_sqi_corr(streamflow, plot=True)</code>.", "last"),
     ("streamflow-tools.html", "streamflow.gap_filling(ds)", "gap_filling", "txt", None, "nowarn"),
-    ("streamflow-tools.html", "balances = prec.ds_balance_all_schemes(streamflow)", "ds_balance", "txt", "The last six rows of <code>df = prec.ds_balance(streamflow, weight_index=2)</code> (<code>df.tail(6)</code>, deprecated columns dropped). Discharge columns in streamflow native units (m³/s here), <code>unexpected_anomaly_pct</code> in % of <code>Qn</code>, <code>rain_deficit_k</code> in m³/s, <code>r</code> and <code>delivery_ratio</code> dimensionless.", "table"),
+    ("streamflow-tools.html", "balances = prec.ds_balance_all_schemes(streamflow)", "ds_balance", "txt", "The last six rows of <code>df = prec.ds_balance(streamflow, weight_index=2)</code> (<code>df.tail(6)</code>, deprecated columns dropped). Discharge columns in streamflow native units (m³/s here), <code>unexpected_anomaly_pct</code> in % of <code>Qn</code>, <code>weighted_precip_anomaly_as_flow</code> in m³/s, <code>r</code> and <code>delivery_ratio</code> dimensionless.", "table"),
     ("streamflow-tools.html", 'print(f"Baseflow Index: {bfi:.2f}")', "bfi", "both",
      "<code>streamflow.BFI(block_size=5, plot=True)</code>.", "last"),
     ("streamflow-tools.html", "streamflow.plot_annual_ts(ds, values='std')", "annual_ts", "fig",

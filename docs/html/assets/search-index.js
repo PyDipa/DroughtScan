@@ -466,7 +466,7 @@ const PAGES = [
     2,
     "Water balance of the basin: ds_balance",
     "water-balance-of-the-basin",
-    "Qa Qn Qo anomaly delivery_ratio ds_balance ds_balance_all_schemes expected_anomaly k month r rain_deficit_k residual_sd season unexpected_anomaly unexpected_anomaly_pct weighted_precip_anomaly_as_flow year"
+    "Qa Qn Qo anomaly delivery delivery_ratio divergence ds_balance ds_balance_all_schemes expected_anomaly k month r rain_deficit_k rain_share residual_sd season typical_volume unexpected_anomaly unexpected_anomaly_pct weighted_precip_anomaly_as_flow year"
    ],
    [
     2,

@@ -24,7 +24,7 @@ try:
 except PackageNotFoundError:
     # Fallback for a source tree that was never pip-installed; keep in step
     # with pyproject.toml's `version`.
-    __version__ = "4.0.0"
+    __version__ = "4.1.0"
 
 
 # --- Public API (leggera) ----------------------------------------------------
