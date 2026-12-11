@@ -35,7 +35,7 @@ def test_precipitation_init():
     assert ds.spi_like_set.shape[0] > 0  # SPI scales
 
 
-def test_severe_events_old_detection():
+def test_severe_events_detection():
     """Detect severe drought events with custom threshold"""
     import drought_scan as DS
 
@@ -52,7 +52,7 @@ def test_severe_events_old_detection():
 
     # Lower threshold to make sure some events are found
     ds.threshold = -0.5
-    result = ds.severe_events_old(max_events=3,plot=False)
+    result = ds.severe_events(max_events=3,plot=False)
     ds.plot_scan()
 
     assert result is not None
@@ -1256,6 +1256,17 @@ def test_calibration_states_are_mutually_exclusive(capsys):
     out = capsys.readouterr().out
     assert "SEASONALLY" in out and "weight_index=0" in out
     assert len(df) == len(prec.m_cal)
+    cols = list(df.columns)
+    i = cols.index('expected_anomaly')
+    assert cols[i:i + 5] == ['expected_anomaly', 'unexpected_anomaly', 'unexpected_anomaly_pct',
+                             'delivery_ratio', 'residual_sd']
+    ok = df[['anomaly', 'expected_anomaly', 'unexpected_anomaly', 'Qn',
+             'unexpected_anomaly_pct']].dropna()
+    assert np.allclose(ok['expected_anomaly'] + ok['unexpected_anomaly'], ok['anomaly'])
+    assert np.allclose(ok['unexpected_anomaly_pct'], 100 * ok['unexpected_anomaly'] / ok['Qn'])
+    for old, new in df.attrs['deprecated_columns'].items():
+        assert df[old].equals(df[new])
+    assert df.attrs['units']['weighted_precip_anomaly_as_flow'] == "m3/s"
 
 
 def test_spatial_maps_share_one_date():
@@ -1360,3 +1371,22 @@ def test_peak_summary_k_ci_is_integer_and_outward():
     for fam in s["peak_by_family"].values():
         lo, hi = fam["K_CI"]
         assert float(lo).is_integer() and float(hi).is_integer() and lo <= hi
+
+
+def test_recalculate_cdn_from_series_start(capsys):
+    """CDN starts at the baseline by default; recalculate_CDN(from_series_start=True)
+    cumulates from the first month of the series, and the choice persists."""
+    from drought_scan.utils.drought_indices import f_zscore
+    obj = _build_synthetic_dso(f_zscore)             # series 1980-, baseline 1981-
+    spi1 = obj.spi_like_set[0]
+    default = obj._calculate_CDN()
+    assert np.all(default[:12] == 0)                  # 1980 is before the baseline
+    assert default[12] == np.round(spi1[12], 3)
+
+    obj.recalculate_CDN(from_series_start=True)
+    assert "series start" in capsys.readouterr().out
+    assert np.allclose(obj.CDN, np.nancumsum(np.round(spi1, 3)))
+    assert np.allclose(obj._calculate_CDN(), obj.CDN)  # stored choice is reused
+
+    obj.recalculate_CDN()
+    assert np.allclose(obj.CDN, default)

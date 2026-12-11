@@ -1,3 +1,31 @@
+## [4.1.0] - Unreleased
+
+### Changed
+- `volume_anomaly_rolling` renamed `observed_anomaly`; the old name is kept as a
+  deprecated alias.
+- `severe_events_old` renamed back to `severe_events`, still deprecated (it now
+  emits a DeprecationWarning). No alias for the `_old` name.
+- The guide no longer documents `severe_events` and `c2r_index`.
+- `ds_balance`: columns renamed `rain_share` → `expected_anomaly`,
+  `divergence` → `unexpected_anomaly`, `delivery` → `delivery_ratio`,
+  `typical_volume` → `residual_sd`, `rain_deficit_k` →
+  `weighted_precip_anomaly_as_flow`. The old names stay as trailing copies until
+  5.0.0 (listed in `df.attrs["deprecated_columns"]`).
+
+### Added
+- `recalculate_CDN(from_series_start=False)`: recompute `ds.CDN` from the first
+  month of the series instead of the baseline start. It overwrites `ds.CDN`; the
+  choice is stored in `cdn_from_series_start` and kept by later recomputations
+  (e.g. `gap_filling`). `recalculate_CDN()` restores the default.
+- `ds_balance`: new column `unexpected_anomaly_pct`, the unexpected anomaly in
+  percent of the climatological discharge `Qn`.
+- `ds_balance`: `df.attrs["units"]` gives the unit of each column, and the
+  verbose summary states them; numbers in the summary are printed to 2 decimals.
+
+### Removed
+- `utils.statistics._rolling_phase_test`: no method called it and it had no test.
+  `find_trends` no longer points to it.
+
 ## [4.0.0] - 2026-10-12
 
 Major version: the SIDI data model, the spatial API and the forward/reverse

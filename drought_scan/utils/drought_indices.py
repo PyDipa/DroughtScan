@@ -622,7 +622,7 @@ def gamma_cdf_zi(x, alpha, loc, beta, qq, shift=0.0):
     transform on zero-inflated data: with 32% exact zeros in the baseline,
     ``native_to_spi(20 mm)`` returned 0.09 where f_spi had produced 0.49, and
     the SPI=0 "normal value" came out at 17.5 mm instead of 6.1 mm — an error
-    that propagated into normal_values/deficit_from_spi/volume_anomaly_rolling
+    that propagated into normal_values/deficit_from_spi/observed_anomaly
     and every native-unit product downstream.
 
     Args:

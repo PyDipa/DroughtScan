@@ -650,7 +650,7 @@ def monthly_profile(DSO,var=None, var_name=None,cumulate=False, ax=None,highligh
 
     # The reference line: normal_values()'s per-month "normal" (the exact
     # inverse of SPI-like=0 at scale 1 via spi_to_native), NOT the raw
-    # arithmetic mean — consistent with deficit_from_spi/volume_anomaly_rolling,
+    # arithmetic mean — consistent with deficit_from_spi/observed_anomaly,
     # which both anchor to normal_values() as the SPI=0 reference. Only valid
     # when profiling DSO.ts itself (the series the distribution was fitted
     # to): an arbitrary `var` has no associated fit, so it falls back to the
